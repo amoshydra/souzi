@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { EnglishEntry } from "../types";
 import {
   buildEnglishSenseView,
+  defaultGroupIndex,
   englishSenseCopyText,
+  highlightExampleParts,
   highlightParts,
   summarizeEnglishEntry,
 } from "../lib/english-senses";
@@ -316,6 +318,20 @@ describe("buildEnglishSenseView", () => {
   });
 });
 
+describe("defaultGroupIndex", () => {
+  it("opens the largest non-specialist group, not the first source group", () => {
+    expect(defaultGroupIndex(buildEnglishSenseView(run))).toBe(1); // Verb
+    expect(defaultGroupIndex(buildEnglishSenseView(set))).toBe(1); // Verb
+    expect(defaultGroupIndex(buildEnglishSenseView(get))).toBe(0); // Verb
+    expect(defaultGroupIndex(buildEnglishSenseView(good))).toBe(1); // Adjective
+  });
+
+  it("returns no default for plain and grouped modes", () => {
+    expect(defaultGroupIndex(buildEnglishSenseView(bank))).toBe(-1);
+    expect(defaultGroupIndex(buildEnglishSenseView(aBit))).toBe(-1);
+  });
+});
+
 describe("summarizeEnglishEntry", () => {
   it("shows the first POS and three glosses with a remainder count", () => {
     const summary = summarizeEnglishEntry(run);
@@ -356,6 +372,49 @@ describe("highlightParts", () => {
   it("leaves text untouched when no form matches", () => {
     expect(highlightParts("Nothing here.", ["run"])).toEqual([
       { text: "Nothing here.", match: false },
+    ]);
+  });
+});
+
+describe("highlightExampleParts", () => {
+  it("uses pack offsets instead of re-searching the sentence", () => {
+    expect(
+      highlightExampleParts(
+        {
+          text: "She ran home.",
+          translation: "她跑回家了。",
+          start: 4,
+          end: 7,
+        },
+        [],
+      ),
+    ).toEqual([
+      { text: "She ", match: false },
+      { text: "ran", match: true },
+      { text: " home.", match: false },
+    ]);
+  });
+
+  it("falls back to a runtime search when offsets are missing or invalid", () => {
+    expect(
+      highlightExampleParts(
+        { text: "I run daily.", translation: "我每天跑。" },
+        ["run"],
+      ),
+    ).toEqual([
+      { text: "I ", match: false },
+      { text: "run", match: true },
+      { text: " daily.", match: false },
+    ]);
+    expect(
+      highlightExampleParts(
+        { text: "I run daily.", translation: "我每天跑。", start: 99, end: 120 },
+        ["run"],
+      ),
+    ).toEqual([
+      { text: "I ", match: false },
+      { text: "run", match: true },
+      { text: " daily.", match: false },
     ]);
   });
 });

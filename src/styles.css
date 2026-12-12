@@ -2787,6 +2787,17 @@ html.keyboard-open .bottom-nav {
   background: var(--surface-2);
 }
 
+.example-pos {
+  display: inline-block;
+  margin-bottom: 0.25rem;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 999px;
+  background: var(--jade-soft);
+  color: var(--jade);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
 .example-text {
   margin: 0;
   color: var(--ink);

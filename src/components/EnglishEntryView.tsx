@@ -28,7 +28,7 @@ import {
 import {
   buildEnglishSenseView,
   englishSenseCopyText,
-  highlightParts,
+  highlightExampleParts,
 } from "../lib/english-senses";
 import { loadRelatedWords, relatedWordsFor } from "../lib/related";
 import { getRelatedPackMeta } from "../lib/related-pack";
@@ -306,8 +306,13 @@ export function EnglishEntryView({
           <ul className="example-list">
             {examples.map((example, index) => (
               <li className="example-item" key={`${example.text}-${index}`}>
+                {example.pos && (
+                  <span className="example-pos">
+                    {t(`entry.senses.pos.${example.pos}`)}
+                  </span>
+                )}
                 <p className="example-text" lang="en">
-                  {highlightParts(example.text, highlightForms).map(
+                  {highlightExampleParts(example, highlightForms).map(
                     (part, partIndex) =>
                       part.match ? (
                         <mark
@@ -323,7 +328,16 @@ export function EnglishEntryView({
                       ),
                   )}
                 </p>
-                <p className="example-translation" lang="zh">
+                <p
+                  className="example-translation"
+                  lang={
+                    example.script === "Hant"
+                      ? "zh-Hant"
+                      : example.script === "Hans"
+                        ? "zh-Hans"
+                        : "zh"
+                  }
+                >
                   {example.translation}
                 </p>
               </li>

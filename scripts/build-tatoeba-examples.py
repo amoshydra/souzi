@@ -8,8 +8,8 @@ Usage:
         --cmn /path/to/cmn_sentences.tsv.bz2 \
         --core public/data/ecdict-core.json.gz \
         --output-dir build/examples \
-        --version 1 \
-        --base-url https://github.com/amoshydra/souzi/releases/download/examples-v1
+        --version 3 \
+        --base-url https://github.com/amoshydra/souzi/releases/download/examples-v3
 """
 
 from __future__ import annotations
@@ -103,12 +103,20 @@ def load_core(path: Path) -> tuple[set[str], dict[str, str]]:
         words.add(word)
         exchange = entry.get("exchange", "")
         for part in exchange.split("/"):
-            _, separator, value = part.partition(":")
-            if not separator:
+            kind, separator, value = part.partition(":")
+            # `0:` and `1:` are lemma/base-form codes. They include junk such
+            # as `1:d`/`1:i` that would attach unrelated sentences.
+            if not separator or kind in {"0", "1"}:
                 continue
             for raw in value.split():
                 form = normalize_word(raw)
-                if form and form != word:
+                if (
+                    form
+                    and form != word
+                    and len(form) > 1
+                    and form not in STOPWORDS
+                    and re.fullmatch(r"[a-z][a-z' -]*", form)
+                ):
                     form_to_base.setdefault(form, word)
     return words, form_to_base
 
@@ -186,14 +194,14 @@ def load_zh_vocabulary(
     return words
 
 
-def chinese_matches(text: str, vocabulary: set[str]) -> set[str]:
-    matches: set[str] = set()
+def chinese_matches(text: str, vocabulary: set[str]) -> dict[str, tuple[int, int]]:
+    matches: dict[str, tuple[int, int]] = {}
     index = 0
     while index < len(text):
         for size in range(min(4, len(text) - index), 0, -1):
             candidate = text[index : index + size]
             if candidate in vocabulary:
-                matches.add(candidate)
+                matches.setdefault(candidate, (index, index + size))
                 index += size
                 break
         else:
@@ -201,29 +209,52 @@ def chinese_matches(text: str, vocabulary: set[str]) -> set[str]:
     return matches
 
 
-def sentence_tokens(text: str) -> list[str]:
-    return [normalize_word(match.group(0)) for match in WORD_RE.finditer(text)]
+def sentence_tokens(text: str) -> list[tuple[str, int, int]]:
+    return [
+        (normalize_word(match.group(0)), match.start(), match.end())
+        for match in WORD_RE.finditer(text)
+    ]
+
+
+def translation_script(text: str, convert, active: bool) -> str | None:
+    if not active:
+        return None
+    return "Hans" if convert(text) == text else "Hant"
 
 
 def add_candidate(
-    examples: dict[str, list[dict[str, str]]],
+    examples: dict[str, list[dict[str, object]]],
     word: str,
     text: str,
     translation: str,
     seen: dict[str, set[str]],
+    *,
+    form: str | None = None,
+    start: int | None = None,
+    end: int | None = None,
+    script: str | None = None,
+    source_id: int | None = None,
 ) -> None:
     if word in seen and text in seen[word]:
         return
     bucket = examples.setdefault(word, [])
     if len(bucket) >= MAX_EXAMPLES:
         return
-    bucket.append(
-        {
-            "text": text,
-            "translation": translation,
-            "source": "Tatoeba",
-        }
-    )
+    item: dict[str, object] = {
+        "text": text,
+        "translation": translation,
+        "source": "Tatoeba",
+    }
+    if form:
+        item["form"] = form
+    if start is not None and end is not None and end > start:
+        item["start"] = start
+        item["end"] = end
+    if script:
+        item["script"] = script
+    if source_id is not None:
+        item["sourceId"] = source_id
+    bucket.append(item)
     seen.setdefault(word, set()).add(text)
 
 
@@ -257,7 +288,14 @@ def build(
     links = load_links(links_path)
     print(f"links: {len(links):,}", flush=True)
 
-    examples: dict[str, list[dict[str, str]]] = {}
+    print("loading OpenCC data…", flush=True)
+    convert = load_opencc(t2s_chars, t2s_phrases)
+    convert_active = bool(
+        (t2s_chars and t2s_chars.exists())
+        or (t2s_phrases and t2s_phrases.exists())
+    )
+
+    examples: dict[str, list[dict[str, object]]] = {}
     seen: dict[str, set[str]] = {}
     usable = 0
 
@@ -277,34 +315,46 @@ def build(
         if len(tokens) < 2:
             continue
 
-        matched: set[str] = set()
-        for token in tokens:
+        matched: dict[str, tuple[str, int, int]] = {}
+        for token, start, end in tokens:
             if token in core_words and token not in STOPWORDS:
-                matched.add(token)
+                matched.setdefault(token, (text[start:end], start, end))
             base = form_to_base.get(token)
             if base and base not in STOPWORDS:
-                matched.add(base)
+                matched.setdefault(base, (text[start:end], start, end))
 
         # Include common two- and three-word phrases that exist in the core.
         for size in (2, 3):
             for index in range(0, len(tokens) - size + 1):
-                phrase = " ".join(tokens[index : index + size])
+                phrase = " ".join(token for token, _, _ in tokens[index : index + size])
                 if phrase in core_words:
-                    matched.add(phrase)
+                    start = tokens[index][1]
+                    end = tokens[index + size - 1][2]
+                    matched.setdefault(phrase, (text[start:end], start, end))
 
         if not matched:
             continue
 
-        for word in matched:
-            add_candidate(examples, word, text, translation, seen)
+        script = translation_script(translation, convert, convert_active)
+        for word, (form, start, end) in matched.items():
+            add_candidate(
+                examples,
+                word,
+                text,
+                translation,
+                seen,
+                form=form,
+                start=start,
+                end=end,
+                script=script,
+                source_id=eng_id,
+            )
         usable += 1
 
     print(f"usable pairs: {usable:,}; words with examples: {len(examples):,}", flush=True)
 
     chinese_words = 0
     if zh_links_path:
-        print("loading OpenCC data…", flush=True)
-        convert = load_opencc(t2s_chars, t2s_phrases)
         print("loading HSK vocabulary…", flush=True)
         hsk_words = load_zh_vocabulary(
             hsk_path, convert, frequency_path, frequency_limit
@@ -315,7 +365,10 @@ def build(
         zh_links = load_links(zh_links_path)
         print(f"chinese links: {len(zh_links):,}", flush=True)
 
-        zh_candidates: dict[str, list[tuple[tuple[int, int, int], str, str]]] = {}
+        zh_candidates: dict[
+            str,
+            list[tuple[tuple[int, int, int], str, str, int, int, str, str | None, int]],
+        ] = {}
         zh_usable = 0
 
         for cmn_id, eng_id in zh_links:
@@ -343,21 +396,52 @@ def build(
                 abs(len(simplified) - 11),
                 len(translation),
             )
-            for word in matched:
+            script = "Hans" if convert_active else None
+            for word, (start, end) in matched.items():
+                form = simplified[start:end]
                 zh_candidates.setdefault(word, []).append(
-                    (score, simplified, translation)
+                    (
+                        score,
+                        simplified,
+                        translation,
+                        start,
+                        end,
+                        form,
+                        script,
+                        cmn_id,
+                    )
                 )
             zh_usable += 1
 
         for word, candidates in sorted(zh_candidates.items()):
             candidates.sort(key=lambda item: item[0])
             seen_texts: set[str] = set()
-            for _, text, translation in candidates:
+            for (
+                _,
+                text,
+                translation,
+                start,
+                end,
+                form,
+                script,
+                source_id,
+            ) in candidates:
                 normalized = WHITESPACE_RE.sub("", text)
                 if normalized in seen_texts:
                     continue
                 seen_texts.add(normalized)
-                add_candidate(examples, word, text, translation, seen)
+                add_candidate(
+                    examples,
+                    word,
+                    text,
+                    translation,
+                    seen,
+                    form=form,
+                    start=start,
+                    end=end,
+                    script=script,
+                    source_id=source_id,
+                )
                 if len(seen_texts) >= MAX_EXAMPLES:
                     break
             if examples.get(word):
@@ -378,12 +462,16 @@ def build(
     pack_path = output_dir / pack_name
 
     ordered = {word: examples[word] for word in sorted(examples)}
+    english_words = sum(1 for word in ordered if not CJK_RE.search(word))
+    chinese_keys = sum(1 for word in ordered if CJK_RE.search(word))
     payload = {
         "version": version,
         "source": "Tatoeba",
         "sourceUrl": "https://tatoeba.org",
         "license": "CC BY 2.0 FR",
         "entries": sum(len(items) for items in ordered.values()),
+        "englishWords": english_words,
+        "chineseWords": chinese_keys,
         "examples": ordered,
     }
     with pack_path.open("wb") as raw:
@@ -395,10 +483,11 @@ def build(
         "id": "examples-en-zh",
         "name": "Example Sentences",
         "version": version,
-        "schema": 1,
+        "schema": 2,
         "entries": payload["entries"],
         "words": len(ordered),
-        "chineseWords": chinese_words,
+        "englishWords": english_words,
+        "chineseWords": chinese_keys,
         "file": pack_name,
         "url": f"{base_url.rstrip('/')}/{pack_name}",
         "bytes": pack_path.stat().st_size,

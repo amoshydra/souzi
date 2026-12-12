@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 import type { EnglishEntry } from "../types";
-import type {
-  DefinitionLine,
-  EnglishSenseView,
-  PosKey,
-  RegisterKey,
-  SenseGroup,
-  TranslationCluster,
+import {
+  defaultGroupIndex,
+  type DefinitionLine,
+  type EnglishSenseView,
+  type PosKey,
+  type RegisterKey,
+  type SenseGroup,
+  type TranslationCluster,
 } from "../lib/english-senses";
 
 function groupKey(group: SenseGroup, index: number): string {
@@ -26,8 +27,9 @@ export function EnglishSensePanel({
 }) {
   const { t } = useTranslation();
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
-    if (view.mode !== "accordion" || view.groups.length === 0) return new Set();
-    return new Set([groupKey(view.groups[0], 0)]);
+    const index = defaultGroupIndex(view);
+    if (index < 0) return new Set();
+    return new Set([groupKey(view.groups[index], index)]);
   });
   const [expandedClusters, setExpandedClusters] = useState<Set<string>>(
     () => new Set(),

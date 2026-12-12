@@ -73,6 +73,22 @@ describe("mergeExamples", () => {
     ]);
   });
 
+  it("preserves pack metadata such as offsets and script", () => {
+    const example = {
+      text: "She ran home.",
+      translation: "她跑回家了。",
+      source: "Tatoeba",
+      form: "ran",
+      start: 4,
+      end: 7,
+      script: "Hans" as const,
+      sourceId: 42,
+    };
+    const merged = mergeExamples({}, { run: [example] });
+
+    expect(merged.run[0]).toEqual(example);
+  });
+
   it("caps merged examples at four", () => {
     const merged = mergeExamples(
       { run: Array.from({ length: 5 }, (_, index) => ({ text: `Starter ${index}`, translation: "x" })) },

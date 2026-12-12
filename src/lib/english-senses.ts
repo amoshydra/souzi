@@ -1,4 +1,4 @@
-import type { EnglishEntry } from "../types";
+import type { EnglishEntry, ExampleSentence } from "../types";
 
 /**
  * Presentation model for English→Chinese entries.
@@ -569,6 +569,32 @@ function groupKindFilter(
   return groups.filter((group) => (group.kind === kind) !== exclude);
 }
 
+/**
+ * Index of the group to open in accordion mode.
+ *
+ * Open the non-specialist group with the most glosses. Source order is not
+ * frequency order, so opening the first group would hide the verb meanings of
+ * `run`; the largest group is a data-driven default, not a claim about which
+ * meaning is most common.
+ */
+export function defaultGroupIndex(view: EnglishSenseView): number {
+  if (view.mode !== "accordion" || view.groups.length === 0) return -1;
+
+  const candidates = view.groups
+    .map((group, index) => ({ group, index }))
+    .filter(({ group }) => group.kind !== "specialist");
+  const pool =
+    candidates.length > 0
+      ? candidates
+      : view.groups.map((group, index) => ({ group, index }));
+
+  let best = pool[0];
+  for (const item of pool) {
+    if (item.group.glossCount > best.group.glossCount) best = item;
+  }
+  return best.index;
+}
+
 /** A compact search-result preview: first POS plus the first glosses. */
 export function summarizeEnglishEntry(entry: EnglishEntry): {
   pos?: PosKey;
@@ -651,6 +677,31 @@ export function highlightParts(
     parts.push({ text: text.slice(lastIndex), match: false });
   }
   return parts;
+}
+
+/**
+ * Prefer the pack's stored target offsets; fall back to a safe runtime search
+ * for old packs that do not carry them.
+ */
+export function highlightExampleParts(
+  example: ExampleSentence,
+  forms: string[],
+): Array<{ text: string; match: boolean }> {
+  const { text, start, end } = example;
+  if (
+    typeof start === "number" &&
+    typeof end === "number" &&
+    start >= 0 &&
+    end > start &&
+    end <= text.length
+  ) {
+    return [
+      ...(start > 0 ? [{ text: text.slice(0, start), match: false }] : []),
+      { text: text.slice(start, end), match: true },
+      ...(end < text.length ? [{ text: text.slice(end), match: false }] : []),
+    ];
+  }
+  return highlightParts(text, forms);
 }
 
 /** Exposed for tests and for the future override pack. */

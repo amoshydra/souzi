@@ -30,11 +30,10 @@ test("run is grouped by POS without numbering comma glosses", async ({
   await expect(panel.getByText("8 meanings", { exact: true })).toBeVisible();
   await expect(panel.getByText("Computing", { exact: true }).first()).toBeVisible();
 
-  // Verb is collapsed by default; opening it reveals vi/vt transitivity.
-  await panel.locator(".sense-toggle", { hasText: "Verb" }).click();
+  // The largest group opens by default: for run that is Verb, not Noun.
   await expect(panel.getByText("intransitive", { exact: true })).toBeVisible();
   await expect(panel.getByText("transitive", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/Show \d+ more/).first()).toBeVisible();
+  await expect(panel.locator("button.sense-more:visible").first()).toBeVisible();
 
   // English definitions are always visible: they are the usage signal for
   // readers who look up an English word.

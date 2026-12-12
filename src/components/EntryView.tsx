@@ -7,7 +7,12 @@ import {
   Star,
   Volume2,
 } from "lucide-react";
-import type { Entry, RelatedWordGroups, UserWord } from "../types";
+import type {
+  Entry,
+  ExampleSentence,
+  RelatedWordGroups,
+  UserWord,
+} from "../types";
 import { addHistory, getEntriesByIds, getEntryBySimp, toggleFavorite } from "../lib/db";
 import { speakChinese } from "../lib/speech";
 import {
@@ -41,9 +46,7 @@ export function EntryView({
   const [entry, setEntry] = useState<Entry | null>(null);
   const [characters, setCharacters] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [examples, setExamples] = useState<
-    { text: string; translation: string; source?: string }[]
-  >([]);
+  const [examples, setExamples] = useState<ExampleSentence[]>([]);
   const [related, setRelated] = useState<RelatedWordGroups>({});
 
   useDocumentTitle(entry?.simp);
@@ -310,7 +313,16 @@ export function EntryView({
           <ul className="example-list">
             {examples.map((example, index) => (
               <li className="example-item" key={`${example.text}-${index}`}>
-                <p className="example-text" lang="zh">
+                <p
+                  className="example-text"
+                  lang={
+                    example.script === "Hant"
+                      ? "zh-Hant"
+                      : example.script === "Hans"
+                        ? "zh-Hans"
+                        : "zh"
+                  }
+                >
                   {example.text}
                 </p>
                 <p className="example-translation" lang="en">

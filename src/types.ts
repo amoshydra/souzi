@@ -1,3 +1,5 @@
+import type { PosKey } from "./lib/english-senses";
+
 export type EntrySource = "cedict" | "starter";
 
 export type Theme = "system" | "light" | "dark";
@@ -98,15 +100,29 @@ export interface ExampleSentence {
   text: string;
   translation: string;
   source?: string;
+  /** Confident POS for the target word, when the pack supplies one. */
+  pos?: PosKey;
+  /** The surface form in the sentence, e.g. "ran" for run. */
+  form?: string;
+  /** Character offsets of the target in `text`; -1 or absent if unknown. */
+  start?: number;
+  end?: number;
+  /** Script of the Chinese side (text for zh entries, translation for en). */
+  script?: "Hans" | "Hant";
+  /** Tatoeba sentence id, for attribution and debugging. */
+  sourceId?: number;
 }
 
 export interface ExamplePack {
   version: number;
+  schema?: number;
   source: string;
   sourceUrl?: string;
   license: string;
   installedAt: string;
   entries: number;
+  englishWords?: number;
+  chineseWords?: number;
   bytes: number;
   sha256: string;
   examples: Record<string, ExampleSentence[]>;

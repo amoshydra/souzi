@@ -73,22 +73,23 @@ What changed:
 
 - Six numbered translation lines become **Noun**, **Verb**, **Adjective**, and **Specialist · Computing**.
 - The comma-separated source clusters stay intact; they are not turned into 31 numbered “senses”.
+- The largest group opens by default: for `run` that is **Verb**, not Noun.
 - `vi.` and `vt.` are combined under **Verb**; the transitivity is kept inside the group.
 - The inflection note “run的过去式和过去分词” is no longer a meaning.
 - **Computing** is separated from general meanings.
 - English definitions move to their own panel and stay visible by default: for readers who look up an English word to understand how it is used, the definitions are the main signal, not something to hide. They are labelled as potentially different senses.
 - Example targets are highlighted.
 
-After expanding Verb:
+After also expanding Noun:
 
 ![run expanded](ui-report/after/run-expanded.png)
 
 Visible in the expanded state:
 
-- **Verb · 18 meanings** with `intransitive` and `transitive` clusters.
+- **Verb · 18 meanings** with `intransitive` and `transitive` clusters is the default open group.
 - **Show 4 more** inside a cluster rather than dumping every gloss at once.
-- The English-definition panel with a single **Noun** chip and the note that definitions may cover different senses. It is open in both the default and expanded states.
-- Default page height at 390 px is **2,078 px** after vs **1,843 px** before. That increase is the English-definitions panel staying open, which is intentional. Expanding Verb adds about 235 px.
+- The English-definition panel with a single **Noun** chip and the note that definitions may cover different senses. It is always open.
+- Default page height at 390 px is **2,226 px** after vs **1,843 px** before. That increase is the always-open English-definitions panel plus the default Verb group. Opening Noun too makes it 2,313 px.
 
 ## 6. `bank`: the specialist sense is separated
 
@@ -151,7 +152,7 @@ The Packs card now says how many extras are saved for later and links to Packs.
 
 ## Known limits of this round
 
-- The accordion opens the first source POS. For `run` that is Noun; Verb is one tap away. This is a UX judgment, not a claim about which meaning is most common.
+- The accordion opens the largest non-specialist group. For `run` that is Verb; this is a data-driven default, not a claim about which meaning is most common.
 - P1 has not shipped: example-pack v3, script tagging, target offsets in the pack, and top-50 presentation overrides.
 - P2 has not shipped: WordNet sense IDs, OMW/Chinese WordNet alignment, and full-pack parity.
 - Collocations, register notes, and confusable-word notes are separate future work.

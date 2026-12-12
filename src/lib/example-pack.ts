@@ -16,6 +16,8 @@ type ExamplePackManifest = {
   schema: number;
   entries: number;
   words: number;
+  englishWords?: number;
+  chineseWords?: number;
   file: string;
   url: string;
   bytes: number;
@@ -54,7 +56,7 @@ export async function fetchExamplePackManifest(): Promise<ExamplePackManifest> {
   const manifest = (await response.json()) as ExamplePackManifest;
   if (
     manifest.id !== "examples-en-zh" ||
-    manifest.schema !== 1 ||
+    (manifest.schema !== 1 && manifest.schema !== 2) ||
     !manifest.url ||
     !manifest.sha256
   ) {
@@ -133,10 +135,13 @@ export async function installExamplePack(
     .pipeThrough(new DecompressionStream("gzip"));
   const payload = (await new Response(stream).json()) as {
     version: number;
+    schema?: number;
     source?: string;
     sourceUrl?: string;
     license?: string;
     entries?: number;
+    englishWords?: number;
+    chineseWords?: number;
     examples?: Record<string, ExampleSentence[]>;
   };
 
@@ -146,11 +151,14 @@ export async function installExamplePack(
 
   const pack: ExamplePack = {
     version: payload.version ?? manifest.version,
+    schema: payload.schema ?? manifest.schema,
     source: payload.source ?? manifest.source,
     sourceUrl: payload.sourceUrl ?? manifest.sourceUrl,
     license: payload.license ?? manifest.license,
     installedAt: new Date().toISOString(),
     entries: payload.entries ?? manifest.entries,
+    englishWords: payload.englishWords ?? manifest.englishWords,
+    chineseWords: payload.chineseWords ?? manifest.chineseWords,
     bytes: manifest.bytes,
     sha256: manifest.sha256,
     examples: payload.examples,
