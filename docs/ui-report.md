@@ -89,7 +89,7 @@ Visible in the expanded state:
 - **Verb · 18 meanings** with `intransitive` and `transitive` clusters is the default open group.
 - **Show 4 more** inside a cluster rather than dumping every gloss at once.
 - The English-definition panel with a single **Noun** chip and the note that definitions may cover different senses. It is always open.
-- Default page height at 390 px is **2,226 px** after vs **1,843 px** before. That increase is the always-open English-definitions panel plus the default Verb group. Opening Noun too makes it 2,313 px.
+- Default page height at 390 px is **2,287 px** after vs **1,843 px** before. That increase is the always-open English-definitions panel, the default Verb group, and the level line. Opening Noun too makes it 2,374 px.
 
 ## 6. `bank`: the specialist sense is separated
 
@@ -128,7 +128,22 @@ What changed:
 - The source gloss is normalised from `一点儿；有一点儿` to `一点儿, 有一点儿` for readability.
 - No empty groups or empty panels.
 
-## 9. Settings: pending packs are visible
+## 9. Learner signals
+
+| Before | After |
+| --- | --- |
+| ![](ui-report/before/bank.png) | ![](ui-report/after/bank.png) |
+
+A small line under the header now answers “when is this word worth learning?” without chips or jargon:
+
+- **Frequency:** `Top 500`, `Top 1,000`, … from the best available corpus rank.
+- **Exam list:** the earliest relevant list only, so `bank` shows `Middle-school exam` rather than every cumulative tag.
+- **Learner dictionaries:** `Oxford 3000` and `Collins 5★` when the data supports them.
+- **Chinese entries** show `HSK 2` and a frequency bucket when the imported CC-CEDICT entry has a real rank.
+
+The line is muted and wraps naturally; it is not a row of badges.
+
+## 10. Settings: pending packs are visible
 
 | Before | After |
 | --- | --- |

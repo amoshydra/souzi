@@ -16,6 +16,7 @@ import type {
 import {
   addEnglishHistory,
   getEnglishEntriesByIds,
+  getEntryBySimp,
   toggleEnglishFavorite,
 } from "../lib/db";
 import { getFullEnglishEntriesByIds } from "../lib/full-english";
@@ -27,15 +28,18 @@ import {
 } from "../lib/example-sentences";
 import {
   buildEnglishSenseView,
+  chineseGlossCandidates,
   englishSenseCopyText,
   highlightExampleParts,
 } from "../lib/english-senses";
 import { loadRelatedWords, relatedWordsFor } from "../lib/related";
 import { getRelatedPackMeta } from "../lib/related-pack";
+import { englishLevelSignals } from "../lib/level";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { translateError } from "../i18n/errors";
 import { ExampleAttribution } from "./ExampleAttribution";
 import { EnglishSensePanel } from "./EnglishSensePanel";
+import { LevelLine } from "./LevelLine";
 
 type RelatedSource = { source: string; license: string } | null;
 
@@ -43,16 +47,20 @@ export function EnglishEntryView({
   id,
   favorites,
   fullEnglish,
+  chineseReady,
   onBack,
   onOpenWord,
+  onOpenSimp,
   onFavoriteChange,
   onToast,
 }: {
   id: number;
   favorites: EnglishSavedWord[];
   fullEnglish: boolean;
+  chineseReady: boolean;
   onBack: () => void;
   onOpenWord: (word: string) => void;
+  onOpenSimp: (word: string) => void;
   onFavoriteChange: () => void;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
@@ -63,6 +71,7 @@ export function EnglishEntryView({
   const [examples, setExamples] = useState<ExampleSentence[]>([]);
   const [related, setRelated] = useState<RelatedWordGroups>({});
   const [relatedSource, setRelatedSource] = useState<RelatedSource>(null);
+  const [chineseLinks, setChineseLinks] = useState<string[]>([]);
 
   useDocumentTitle(entry?.word);
 
@@ -95,6 +104,28 @@ export function EnglishEntryView({
       active = false;
     };
   }, [id, fullEnglish]);
+
+  useEffect(() => {
+    if (!entry || !chineseReady) {
+      setChineseLinks([]);
+      return;
+    }
+
+    let active = true;
+    const candidates = chineseGlossCandidates(entry);
+    void Promise.all(
+      candidates.map((gloss) => getEntryBySimp(gloss)),
+    ).then((rows) => {
+      if (!active) return;
+      setChineseLinks(
+        candidates.filter((_, index) => Boolean(rows[index])).slice(0, 6),
+      );
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [entry, chineseReady]);
 
   const starred = entry
     ? favorites.some(
@@ -266,6 +297,7 @@ export function EnglishEntryView({
             <span>{t("entry.copy")}</span>
           </button>
         </div>
+        <LevelLine signals={englishLevelSignals(entry)} />
       </header>
 
       <EnglishSensePanel
@@ -273,6 +305,8 @@ export function EnglishEntryView({
         entry={entry}
         view={buildEnglishSenseView(entry)}
         onOpenWord={onOpenWord}
+        onOpenSimp={onOpenSimp}
+        chineseLinks={chineseLinks}
       />
 
       {exchangeForms(entry.exchange).length > 0 && (

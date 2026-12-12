@@ -725,8 +725,10 @@ export default function App() {
                 id={route.id}
                 favorites={englishFavorites}
                 fullEnglish={fullEnglishMeta !== null}
+                chineseReady={Boolean(index)}
                 onBack={handleBack}
                 onOpenWord={openEnglishWord}
+                onOpenSimp={openSimp}
                 onFavoriteChange={() => void refreshEnglishFavorites()}
                 onToast={showToast}
               />

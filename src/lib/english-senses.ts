@@ -595,6 +595,32 @@ export function defaultGroupIndex(view: EnglishSenseView): number {
   return best.index;
 }
 
+const HAN_GLOSS = /^[\u3400-\u9fff]{1,8}$/;
+
+/**
+ * Chinese glosses that can act as cross-links into the Chinese dictionary.
+ * The caller still checks that each one exists before rendering a link.
+ */
+export function chineseGlossCandidates(
+  entry: EnglishEntry,
+  limit = 12,
+): string[] {
+  const view = buildEnglishSenseView(entry);
+  const seen = new Set<string>();
+
+  for (const group of view.groups) {
+    for (const cluster of group.clusters) {
+      for (const gloss of cluster.glosses) {
+        if (!HAN_GLOSS.test(gloss)) continue;
+        seen.add(gloss);
+        if (seen.size >= limit) return [...seen];
+      }
+    }
+  }
+
+  return [...seen];
+}
+
 /** A compact search-result preview: first POS plus the first glosses. */
 export function summarizeEnglishEntry(entry: EnglishEntry): {
   pos?: PosKey;

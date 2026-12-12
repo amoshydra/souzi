@@ -4141,6 +4141,21 @@ html:lang(zh) .en-match-kind {
   letter-spacing: 0.04em;
 }
 
+/* Learner level signals */
+
+.level-line {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.level-sep {
+  color: var(--muted);
+}
+
 /* Structured meanings (English entries) */
 
 .sense-panel {
@@ -4296,6 +4311,19 @@ html:lang(zh) .en-match-kind {
   text-decoration: underline;
   text-underline-offset: 0.15em;
   cursor: pointer;
+}
+
+.sense-crosslinks {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.sense-crosslinks-label {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
 .sense-definition-list {

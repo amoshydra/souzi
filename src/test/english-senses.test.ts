@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnglishEntry } from "../types";
 import {
   buildEnglishSenseView,
+  chineseGlossCandidates,
   defaultGroupIndex,
   englishSenseCopyText,
   highlightExampleParts,
@@ -315,6 +316,16 @@ describe("buildEnglishSenseView", () => {
         expect(group.glossCount > 0 || group.alsoUsedIn).toBe(true);
       }
     }
+  });
+});
+
+describe("chineseGlossCandidates", () => {
+  it("returns only Han-only glosses, drama-free and in source order", () => {
+    expect(chineseGlossCandidates(bank)).toEqual(["银行", "堤", "岸", "库"]);
+    expect(chineseGlossCandidates(run)).toContain("跑");
+    expect(chineseGlossCandidates(run)).not.toContain(
+      "run的过去式和过去分词",
+    );
   });
 });
 

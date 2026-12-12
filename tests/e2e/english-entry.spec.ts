@@ -26,6 +26,12 @@ test("run is grouped by POS without numbering comma glosses", async ({
   await openSearch(page);
   await openWord(page, "run");
 
+  const level = page.locator(".level-line");
+  await expect(level).toContainText("Top 500");
+  await expect(level).toContainText("Middle-school exam");
+  await expect(level).toContainText("Oxford 3000");
+  await expect(level).toContainText("Collins 5★");
+
   const panel = page.locator(".sense-panel");
   await expect(panel.getByText("8 meanings", { exact: true })).toBeVisible();
   await expect(panel.getByText("Computing", { exact: true }).first()).toBeVisible();

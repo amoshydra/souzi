@@ -15,6 +15,8 @@ import type {
 } from "../types";
 import { addHistory, getEntriesByIds, getEntryBySimp, toggleFavorite } from "../lib/db";
 import { speakChinese } from "../lib/speech";
+import { chineseLevelSignals } from "../lib/level";
+import { LevelLine } from "./LevelLine";
 import {
   loadExampleSentences,
   exampleSentencesFor,
@@ -266,6 +268,7 @@ export function EntryView({
             <span>{t("entry.copy")}</span>
           </button>
         </div>
+        <LevelLine signals={chineseLevelSignals(entry)} />
       </header>
 
       <section

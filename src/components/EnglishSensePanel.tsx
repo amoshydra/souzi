@@ -20,10 +20,14 @@ export function EnglishSensePanel({
   entry,
   view,
   onOpenWord,
+  onOpenSimp,
+  chineseLinks = [],
 }: {
   entry: EnglishEntry;
   view: EnglishSenseView;
   onOpenWord: (word: string) => void;
+  onOpenSimp?: (word: string) => void;
+  chineseLinks?: string[];
 }) {
   const { t } = useTranslation();
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
@@ -319,6 +323,27 @@ export function EnglishSensePanel({
               })}
             </div>
           </>
+        )}
+
+        {chineseLinks.length > 0 && onOpenSimp && (
+          <div className="sense-crosslinks">
+            <p className="sense-crosslinks-label">
+              {t("entry.senses.chineseEntries")}
+            </p>
+            <div className="form-chips">
+              {chineseLinks.map((link) => (
+                <button
+                  type="button"
+                  className="form-chip form-chip-button"
+                  key={link}
+                  lang="zh-Hans"
+                  onClick={() => onOpenSimp(link)}
+                >
+                  {link}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {view.groups.length > 0 &&
