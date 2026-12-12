@@ -69,12 +69,14 @@ pnpm preview
 
 ## Android app (Capacitor)
 
-An Android shell is in progress. Build requirements:
+The Android app is a Capacitor shell around the same web build, with a native
+CC-CEDICT download manager. Build requirements:
 
-- Node 22+
+- Node 24+
 - pnpm 10+
 - JDK 21
-- Android SDK platform 36 and build-tools 36.0.0
+- Android SDK platform 37 and build-tools 37.0.0
+- Android Studio 2026.1.4 or newer, for opening the project
 
 ```bash
 pnpm install
