@@ -40,28 +40,32 @@ describe("navigation back behavior", () => {
     expect(back(fromSaved.state).exit).toBe(true);
   });
 
-  it("returns to the previous tab after switching from a nested entry", () => {
+  it("returns to the word that was open before switching tabs", () => {
     let state = createInitialNavigation({ name: "search" });
     state = navigateTo(state, entry());
     state = navigateTo(state, { name: "settings" });
 
     const fromSettings = back(state);
     expect(fromSettings.exit).toBe(false);
-    expect(fromSettings.route).toEqual({ name: "search" });
-    expect(back(fromSettings.state).exit).toBe(true);
+    expect(fromSettings.route).toEqual(entry());
+    expect(back(fromSettings.state).exit).toBe(false);
+    expect(back(fromSettings.state).route).toEqual({ name: "search" });
   });
 
-  it("does not return to a hidden nested screen when switching tabs", () => {
+  it("restores the nested screen of the tab it returns to", () => {
     let state = createInitialNavigation({ name: "search" });
     state = navigateTo(state, { name: "saved" });
     state = navigateTo(state, entry(2));
     state = navigateTo(state, { name: "settings" });
 
     const fromSettings = back(state);
-    expect(fromSettings.route).toEqual({ name: "saved" });
+    expect(fromSettings.route).toEqual(entry(2));
 
     const fromSaved = back(fromSettings.state);
-    expect(fromSaved.route).toEqual({ name: "search" });
+    expect(fromSaved.route).toEqual({ name: "saved" });
+
+    const fromSavedRoot = back(fromSaved.state);
+    expect(fromSavedRoot.route).toEqual({ name: "search" });
   });
 
   it("unnests Settings flows one level at a time", () => {

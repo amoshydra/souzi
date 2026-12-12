@@ -276,6 +276,7 @@ export const zhHant = {
     chineseWords: "中文詞語",
     englishWords: "英語單字",
     remove: "移除",
+    lookupWords: "線上詞條",
   },
 
   settings: {
@@ -673,5 +674,7 @@ export const zhHant = {
     searchOffline: "在離線詞典中查詢",
     offline: "離線",
     wordsInExample: "句中的詞",
+    dictionaryEntry: "詞典詞條",
+    online: "線上",
   },
 } satisfies DeepString<EnglishCatalog>;

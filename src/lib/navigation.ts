@@ -207,12 +207,13 @@ export function backNavigation(state: NavigationState): BackResult {
   }
 
   const previousTab = state.tabHistory[state.tabHistory.length - 1] ?? "search";
-  const route = TAB_ROOTS[previousTab];
+  const previousStack = state.stacks[previousTab] ?? [TAB_ROOTS[previousTab]];
+  const route = previousStack[previousStack.length - 1];
   return {
     exit: false,
     state: {
       activeTab: previousTab,
-      stacks: { ...state.stacks, [previousTab]: [route] },
+      stacks: { ...state.stacks, [previousTab]: previousStack },
       tabHistory: state.tabHistory.slice(0, -1),
     },
     route,

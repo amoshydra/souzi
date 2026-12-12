@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Copy, Loader2, RefreshCw, Volume2 } from "lucide-react";
+import { ArrowLeft, Copy, Loader2, RefreshCw, Star, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   hydrateAiProvider,
@@ -17,8 +17,23 @@ import {
   regenerateEntry,
   reportEntry,
 } from "../lib/ai-entry-service";
-import type { ReusedExample } from "../lib/db";
+import {
+  addAiHistory,
+  addEnglishHistory,
+  addHistory,
+  getDB,
+  getEnglishEntryByWord,
+  getEntryBySimp,
+  isAiFavorite,
+  isFavorite,
+  toggleAiFavorite,
+  toggleEnglishFavorite,
+  toggleFavorite,
+  type ReusedExample,
+} from "../lib/db";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { loadRelatedWords } from "../lib/related";
+import type { RelatedWordGroups } from "../types";
 import { speakChinese, speakEnglish } from "../lib/speech";
 
 const STOPWORDS = new Set(
@@ -53,6 +68,8 @@ export function LookupView({
   onOpenLookup,
   onOpenSettings,
   onSearchOffline,
+  onSavedChange,
+  onOpenLocal,
   onToast,
 }: {
   term: string;
@@ -60,6 +77,8 @@ export function LookupView({
   onOpenLookup: (term: string) => void;
   onOpenSettings: () => void;
   onSearchOffline: (term: string) => void;
+  onSavedChange?: () => void;
+  onOpenLocal?: (kind: "en" | "zh", id: number) => void;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -76,6 +95,11 @@ export function LookupView({
   const [error, setError] = useState<string | null>(null);
   const [moreBusy, setMoreBusy] = useState<number | null>(null);
   const [status, setStatus] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [canSave, setCanSave] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [localEntry, setLocalEntry] = useState<{ kind: "en" | "zh"; id: number } | null>(null);
+  const [related, setRelated] = useState<RelatedWordGroups | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -138,6 +162,89 @@ export function LookupView({
       active = false;
     };
   }, [term, direction, t]);
+
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      setCanSave(true);
+      if (isHan(term)) {
+        const local = await getEntryBySimp(term);
+        if (!active) return;
+        if (local) {
+          setLocalEntry({ kind: "zh", id: local.id });
+          setSaved(await isFavorite(local.simp));
+        } else {
+          setLocalEntry(null);
+          setSaved(await isAiFavorite(term.trim().toLowerCase()));
+        }
+      } else {
+        const local = await getEnglishEntryByWord(term);
+        if (!active) return;
+        if (local) {
+          setLocalEntry({ kind: "en", id: local.id });
+          const db = await getDB();
+          setSaved(Boolean(await db.get("englishFavorites", local.word.toLowerCase())));
+        } else {
+          setLocalEntry(null);
+          setSaved(await isAiFavorite(term.trim().toLowerCase()));
+        }
+      }
+    };
+    void check();
+    return () => {
+      active = false;
+    };
+  }, [term]);
+
+  useEffect(() => {
+    if (isHan(term)) {
+      setRelated(null);
+      return;
+    }
+    let active = true;
+    void loadRelatedWords("en").then((map) => {
+      if (active) setRelated(map[term.trim().toLowerCase()] ?? null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [term]);
+
+  useEffect(() => {
+    if (!entry) return;
+    const remember = async () => {
+      if (isHan(term)) {
+        const local = await getEntryBySimp(term);
+        if (local) await addHistory(local);
+        else await addAiHistory(term.trim().toLowerCase(), "zh", term);
+      } else {
+        const local = await getEnglishEntryByWord(term);
+        if (local) await addEnglishHistory(local);
+        else await addAiHistory(term.trim().toLowerCase(), "en", term);
+      }
+    };
+    void remember();
+  }, [entry, term]);
+
+  const toggleSave = async () => {
+    if (isHan(term)) {
+      const local = await getEntryBySimp(term);
+      const next = local
+        ? await toggleFavorite(local)
+        : await toggleAiFavorite(term.trim().toLowerCase(), "zh", entry?.headword ?? term);
+      setSaved(next);
+      onToast(next ? t("entry.saved") : t("entry.save"));
+      onSavedChange?.();
+    } else {
+      const local = await getEnglishEntryByWord(term);
+      const next = local
+        ? await toggleEnglishFavorite(local)
+        : await toggleAiFavorite(term.trim().toLowerCase(), "en", entry?.headword ?? term);
+      setSaved(next);
+      onToast(next ? t("entry.saved") : t("entry.save"));
+      onSavedChange?.();
+    }
+  };
 
   const primaryLang = zhLocale ? "zh" : "en";
   const secondaryLang = primaryLang === "en" ? "zh" : "en";
@@ -206,6 +313,7 @@ export function LookupView({
   const regenerate = async () => {
     if (!provider) return;
     setError(null);
+    setUpdating(true);
     try {
       const result = await regenerateEntry(provider, term, undefined, direction);
       setEntry(result.entry);
@@ -213,6 +321,8 @@ export function LookupView({
       setReused(result.reused);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setUpdating(false);
     }
   };
 
@@ -301,6 +411,18 @@ export function LookupView({
         )}
         {entry && (
           <div className="entry-actions lookup-actions">
+            {canSave && (
+              <button
+                type="button"
+                className={`button button-secondary entry-action ${saved ? "entry-action-saved" : ""}`}
+                aria-pressed={saved}
+                aria-label={saved ? t("a11y.savedRemove") : t("a11y.saveWord")}
+                onClick={() => void toggleSave()}
+              >
+                <Star size={18} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+                <span>{saved ? t("entry.saved") : t("entry.save")}</span>
+              </button>
+            )}
             <button
               type="button"
               className="button button-secondary entry-action"
@@ -317,6 +439,15 @@ export function LookupView({
               <Copy size={18} aria-hidden="true" />
               <span>{t("entry.copy")}</span>
             </button>
+            {localEntry && onOpenLocal && (
+              <button
+                type="button"
+                className="button button-secondary entry-action"
+                onClick={() => onOpenLocal(localEntry.kind, localEntry.id)}
+              >
+                <span>{t("ai.dictionaryEntry")}</span>
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -397,15 +528,15 @@ export function LookupView({
                 >
                   {mainGloss}
                 </span>
-                {subGloss && (
-                  <span
-                    className="lookup-gloss-sub"
-                    lang={secondaryLang === "en" ? "en" : "zh-Hans"}
-                  >
-                    {subGloss}
-                  </span>
-                )}
               </h2>
+              {subGloss && (
+                <p
+                  className="lookup-gloss-sub"
+                  lang={secondaryLang === "en" ? "en" : "zh-Hans"}
+                >
+                  {subGloss}
+                </p>
+              )}
               <ul className="example-list lookup-examples">
                 {(sense.examples ?? []).map((example, exampleIndex) => {
                   const primary =
@@ -430,12 +561,10 @@ export function LookupView({
                           ? renderEnglish(secondary)
                           : secondary}
                       </p>
-                      {primaryLang === "en" && (
-                        <ExampleWords
-                          text={entryLatin ? primary : secondary}
-                          onOpenLookup={onOpenLookup}
-                        />
-                      )}
+                      <ExampleWords
+                        text={entryLatin ? primary : secondary}
+                        onOpenLookup={onOpenLookup}
+                      />
                     </li>
                   );
                 })}
@@ -470,7 +599,7 @@ export function LookupView({
       )}
 
       {entry && !extrasLoading && (
-        <Extras entry={entry} onOpenLookup={onOpenLookup} />
+        <Extras entry={entry} related={related} onOpenLookup={onOpenLookup} />
       )}
 
       {reused.length > 0 && (
@@ -510,8 +639,10 @@ export function LookupView({
               type="button"
               className="button button-secondary button-small"
               onClick={() => void regenerate()}
+              disabled={updating}
+              aria-busy={updating}
             >
-              {t("ai.regenerate")}
+              {updating ? t("ai.adding") : t("ai.regenerate")}
             </button>
             <button
               type="button"
@@ -529,78 +660,160 @@ export function LookupView({
 
 function Extras({
   entry,
+  related,
   onOpenLookup,
 }: {
   entry: AiEntry;
+  related: RelatedWordGroups | null;
   onOpenLookup: (term: string) => void;
 }) {
   const { t } = useTranslation();
-  const groups: { label: string; items: string[]; open: boolean }[] = [
-    {
-      label: t("ai.collocations"),
-      items: entry.collocations.map((item) => `${item.en} · ${item.zh}`),
-      open: true,
-    },
-    {
-      label: t("ai.phrases"),
-      items: entry.phrases.map((item) => `${item.en} · ${item.zh}`),
-      open: false,
-    },
-    {
-      label: t("entry.synonyms"),
-      items: entry.synonyms.map((item) =>
-        item.note ? `${item.word} — ${item.note}` : item.word,
-      ),
-      open: true,
-    },
-    {
-      label: t("entry.antonyms"),
-      items: entry.antonyms.map((item) =>
-        item.note ? `${item.word} — ${item.note}` : item.word,
-      ),
-      open: false,
-    },
-    {
-      label: t("ai.family"),
-      items: entry.family.map((item) =>
-        item.zh ? `${item.word} · ${item.zh}` : item.word,
-      ),
-      open: false,
-    },
-  ].filter((group) => group.items.length);
+  const seenSynonym = new Set(entry.synonyms.map((item) => item.word.toLowerCase()));
+  const seenAntonym = new Set(entry.antonyms.map((item) => item.word.toLowerCase()));
+
+  const synonyms = [
+    ...entry.synonyms.map((item) => ({ word: item.word, note: item.note ?? "" })),
+    ...(related?.synonyms ?? [])
+      .filter((word) => !seenSynonym.has(word.toLowerCase()))
+      .map((word) => ({ word, note: "" })),
+  ];
+  const antonyms = [
+    ...entry.antonyms.map((item) => ({ word: item.word, note: item.note ?? "" })),
+    ...(related?.antonyms ?? [])
+      .filter((word) => !seenAntonym.has(word.toLowerCase()))
+      .map((word) => ({ word, note: "" })),
+  ];
+  const relatedOnly = (related?.related ?? []).filter(
+    (word) =>
+      !seenSynonym.has(word.toLowerCase()) &&
+      !seenAntonym.has(word.toLowerCase()),
+  );
 
   return (
     <>
-      {groups.map((group) => (
-        <section className="panel" key={group.label}>
-          <h2 className="panel-kicker">{group.label}</h2>
-          <div className="form-chips">
-            {group.items.map((item) => {
-              const word = item.split(" · ")[0].split(" — ")[0];
-              const [main, ...rest] = item.split(" · ");
-              const gloss = rest.join(" · ");
-              return (
-                <button
-                  type="button"
-                  className="form-chip form-chip-button"
-                  key={item}
-                  onClick={() => onOpenLookup(word)}
-                >
-                  <span className="chip-main">{main}</span>
-                  {gloss && <span className="chip-gloss">{gloss}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      <ChipGroup
+        label={t("ai.collocations")}
+        items={entry.collocations.map((item) => ({
+          main: item.en,
+          gloss: item.zh,
+        }))}
+        onOpenLookup={onOpenLookup}
+      />
+      <ChipGroup
+        label={t("ai.phrases")}
+        items={entry.phrases.map((item) => ({
+          main: item.en,
+          gloss: item.zh,
+        }))}
+        onOpenLookup={onOpenLookup}
+      />
+      <WordList
+        label={t("entry.synonyms")}
+        items={synonyms}
+        onOpenLookup={onOpenLookup}
+      />
+      <WordList
+        label={t("entry.antonyms")}
+        items={antonyms}
+        onOpenLookup={onOpenLookup}
+      />
+      <ChipGroup
+        label={t("ai.family")}
+        items={entry.family.map((item) => ({
+          main: item.word,
+          gloss: item.zh ?? "",
+        }))}
+        onOpenLookup={onOpenLookup}
+      />
+      {relatedOnly.length > 0 && (
+        <ChipGroup
+          label={t("entry.relatedWords")}
+          items={relatedOnly.map((word) => ({ main: word, gloss: "" }))}
+          onOpenLookup={onOpenLookup}
+        />
+      )}
     </>
+  );
+}
+
+function ChipGroup({
+  label,
+  items,
+  onOpenLookup,
+}: {
+  label: string;
+  items: { main: string; gloss: string }[];
+  onOpenLookup: (term: string) => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <section className="panel">
+      <h2 className="panel-kicker">{label}</h2>
+      <div className="form-chips">
+        {items.map((item) => (
+          <button
+            type="button"
+            className="form-chip form-chip-button"
+            key={`${item.main}-${item.gloss}`}
+            onClick={() => onOpenLookup(item.main)}
+          >
+            <span className="chip-main">{item.main}</span>
+            {item.gloss && <span className="chip-gloss">{item.gloss}</span>}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function WordList({
+  label,
+  items,
+  onOpenLookup,
+}: {
+  label: string;
+  items: { word: string; note: string }[];
+  onOpenLookup: (term: string) => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <section className="panel">
+      <h2 className="panel-kicker">{label}</h2>
+      <ul className="related-list">
+        {items.map((item) => (
+          <li className="related-row" key={`${item.word}-${item.note}`}>
+            <button
+              type="button"
+              className="related-word"
+              onClick={() => onOpenLookup(item.word)}
+            >
+              {item.word}
+            </button>
+            {item.note && <span className="related-note">{item.note}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 function contentWords(text: string): string[] {
   const seen = new Set<string>();
   const words: string[] = [];
+  if (/[\u3400-\u9fff]/.test(text)) {
+    try {
+      const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
+      for (const part of segmenter.segment(text)) {
+        const word = part.segment.trim();
+        if (!part.isWordLike || !/[\u3400-\u9fff]/.test(word) || seen.has(word)) continue;
+        seen.add(word);
+        words.push(word);
+      }
+      return words;
+    } catch {
+      return [];
+    }
+  }
   for (const raw of text.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []) {
     const word = raw.replace(/'s$/, "");
     if (STOPWORDS.has(word) || seen.has(word)) continue;

@@ -40,6 +40,13 @@ import { ChineseDownloadBanner } from "./components/ChineseDownloadBanner";
 import { PendingPacksCard } from "./components/PendingPacksCard";
 import { SearchPage } from "./components/SearchPage";
 import { applyUiScale } from "./lib/ui-scale";
+import { loadAiProvider } from "./lib/ai-provider";
+import {
+  listAiFavorites,
+  removeAiFavorite,
+  type AiSavedTerm,
+} from "./lib/db";
+import { lemmaCandidates } from "./lib/lemma";
 import { InstallView } from "./components/InstallView";
 import { SetupView } from "./components/SetupView";
 import { Logo } from "./components/Logo";
@@ -161,6 +168,7 @@ export default function App() {
   const [englishFavorites, setEnglishFavorites] = useState<EnglishSavedWord[]>(
     [],
   );
+  const [aiFavorites, setAiFavorites] = useState<AiSavedTerm[]>([]);
   const [fullEnglishMeta, setFullEnglishMeta] =
     useState<FullEnglishMeta | null>(null);
   const [setupMode, setSetupMode] = useState(false);
@@ -218,6 +226,10 @@ export default function App() {
 
   const refreshEnglishFavorites = useCallback(async () => {
     setEnglishFavorites(await listEnglishFavorites());
+  }, []);
+
+  const refreshAiFavorites = useCallback(async () => {
+    setAiFavorites(await listAiFavorites());
   }, []);
 
   const reloadDictionary = useCallback(async () => {
@@ -338,6 +350,7 @@ export default function App() {
         currentEnglish,
         currentFavorites,
         currentEnglishFavorites,
+        currentAiFavorites,
         currentFullEnglish,
       ] = await Promise.all([
         getDictionaryMeta(),
@@ -345,10 +358,12 @@ export default function App() {
         loadEnglishCore(),
         listFavorites(),
         listEnglishFavorites(),
+        listAiFavorites(),
         getFullEnglishStatus(),
       ]);
       if (!active) return;
       setFullEnglishMeta(currentFullEnglish);
+      setAiFavorites(currentAiFavorites);
 
       const setupChoice = getSetupChoice();
       const chineseIsReady =
@@ -498,6 +513,18 @@ export default function App() {
     navigate({ name: "entry", kind: "en", id });
   };
 
+  const resolveLookupTerm = useCallback(
+    (term: string): string => {
+      if (!englishIndex) return term;
+      const normalized = term.trim().toLowerCase();
+      for (const candidate of lemmaCandidates(normalized)) {
+        if (englishIndex.words[candidate]?.length) return candidate;
+      }
+      return term.trim();
+    },
+    [englishIndex],
+  );
+
   const openEnglishWord = async (word: string) => {
     try {
       if (fullEnglishMeta) {
@@ -568,7 +595,7 @@ export default function App() {
     }
   }, [packPolicy, examplePack, relatedPack]);
 
-  const savedCount = favorites.length + englishFavorites.length;
+  const savedCount = favorites.length + englishFavorites.length + aiFavorites.length;
   const isNavActive = (name: Tab) => activeTab === name;
 
   if (!ready) {
@@ -615,13 +642,16 @@ export default function App() {
 
   return (
     <div className="app">
-      <button
-        type="button"
+      <a
         className="skip-link"
-        onClick={() => mainRef.current?.focus()}
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
       >
         {t("a11y.skipToContent")}
-      </button>
+      </a>
       <header className="header">
         <div className="shell header-inner">
           <button
@@ -703,7 +733,9 @@ export default function App() {
               onOpenSimp={openSimp}
               onAbout={() => navigate({ name: "about" })}
               onOpenSettings={() => navigate({ name: "settings" })}
-              onOpenLookup={(term) => navigate({ name: "lookup", term })}
+              onOpenLookup={(term) =>
+                navigate({ name: "lookup", term: resolveLookupTerm(term) })
+              }
               onToast={showToast}
               homePrompt={
                 !packPromptDismissed && packPolicy.pending.length > 0 ? (
@@ -722,7 +754,9 @@ export default function App() {
             <LookupView
               term={route.term}
               onBack={handleBack}
-              onOpenLookup={(term) => navigate({ name: "lookup", term })}
+              onOpenLookup={(term) =>
+                navigate({ name: "lookup", term: resolveLookupTerm(term) })
+              }
               onOpenSettings={() => navigate({ name: "settings" })}
               onSearchOffline={(term) => {
                 try {
@@ -732,6 +766,14 @@ export default function App() {
                 }
                 navigate({ name: "search" });
               }}
+              onSavedChange={() => {
+                void refreshFavorites();
+                void refreshEnglishFavorites();
+                void refreshAiFavorites();
+              }}
+              onOpenLocal={(kind, id) =>
+                navigate({ name: "entry", kind, id })
+              }
               onToast={showToast}
             />
           ) : route.name === "entry" ? (
@@ -764,8 +806,27 @@ export default function App() {
             <SavedView
               favorites={favorites}
               englishFavorites={englishFavorites}
-              onOpenSimp={openSimp}
-              onOpenEnglish={openEnglish}
+              lookupFavorites={aiFavorites}
+              onOpenLookup={(term) => navigate({ name: "lookup", term })}
+              onRemoveLookup={async (term) => {
+                await removeAiFavorite(term);
+                await refreshAiFavorites();
+                showToast(t("toast.removedSaved"));
+              }}
+              onOpenSimp={(simp) => {
+                if (loadAiProvider()) {
+                  navigate({ name: "lookup", term: simp });
+                } else {
+                  void openSimp(simp);
+                }
+              }}
+              onOpenEnglish={(id, word) => {
+                if (loadAiProvider()) {
+                  navigate({ name: "lookup", term: word });
+                } else {
+                  openEnglish(id);
+                }
+              }}
               onRemove={async (simp) => {
                 await removeFavorite(simp);
                 await refreshFavorites();
