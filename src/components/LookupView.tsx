@@ -70,6 +70,7 @@ export function LookupView({
   onSearchOffline,
   onSavedChange,
   onOpenLocal,
+  isKnownWord,
   onToast,
 }: {
   term: string;
@@ -79,6 +80,7 @@ export function LookupView({
   onSearchOffline: (term: string) => void;
   onSavedChange?: () => void;
   onOpenLocal?: (kind: "en" | "zh", id: number) => void;
+  isKnownWord?: (word: string) => boolean;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -599,7 +601,12 @@ export function LookupView({
       )}
 
       {entry && !extrasLoading && (
-        <Extras entry={entry} related={related} onOpenLookup={onOpenLookup} />
+        <Extras
+          entry={entry}
+          related={related}
+          isKnownWord={isKnownWord}
+          onOpenLookup={onOpenLookup}
+        />
       )}
 
       {reused.length > 0 && (
@@ -661,33 +668,50 @@ export function LookupView({
 function Extras({
   entry,
   related,
+  isKnownWord,
   onOpenLookup,
 }: {
   entry: AiEntry;
   related: RelatedWordGroups | null;
+  isKnownWord?: (word: string) => boolean;
   onOpenLookup: (term: string) => void;
 }) {
   const { t } = useTranslation();
   const seenSynonym = new Set(entry.synonyms.map((item) => item.word.toLowerCase()));
   const seenAntonym = new Set(entry.antonyms.map((item) => item.word.toLowerCase()));
 
+  const stem = entry.headword.toLowerCase().slice(0, Math.max(4, entry.headword.length - 3));
+  let hidden = 0;
+  const valid = (word: string): boolean => {
+    if (!isKnownWord) return true;
+    const lower = word.toLowerCase();
+    const ok =
+      isKnownWord(lower) ||
+      lower.startsWith(stem) ||
+      lower.replace(/[^a-z]/g, "").length < 3;
+    if (!ok) hidden += 1;
+    return ok;
+  };
+
   const synonyms = [
     ...entry.synonyms.map((item) => ({ word: item.word, note: item.note ?? "" })),
     ...(related?.synonyms ?? [])
       .filter((word) => !seenSynonym.has(word.toLowerCase()))
       .map((word) => ({ word, note: "" })),
-  ];
+  ].filter((item) => valid(item.word));
   const antonyms = [
     ...entry.antonyms.map((item) => ({ word: item.word, note: item.note ?? "" })),
     ...(related?.antonyms ?? [])
       .filter((word) => !seenAntonym.has(word.toLowerCase()))
       .map((word) => ({ word, note: "" })),
-  ];
+  ].filter((item) => valid(item.word));
   const relatedOnly = (related?.related ?? []).filter(
     (word) =>
       !seenSynonym.has(word.toLowerCase()) &&
-      !seenAntonym.has(word.toLowerCase()),
+      !seenAntonym.has(word.toLowerCase()) &&
+      valid(word),
   );
+  const family = entry.family.filter((item) => valid(item.word));
 
   return (
     <>
@@ -719,12 +743,17 @@ function Extras({
       />
       <ChipGroup
         label={t("ai.family")}
-        items={entry.family.map((item) => ({
+        items={family.map((item) => ({
           main: item.word,
           gloss: item.zh ?? "",
         }))}
         onOpenLookup={onOpenLookup}
       />
+      {hidden > 0 && (
+        <p className="lookup-status">
+          {t("ai.hiddenSuggestions", { count: hidden })}
+        </p>
+      )}
       {relatedOnly.length > 0 && (
         <ChipGroup
           label={t("entry.relatedWords")}

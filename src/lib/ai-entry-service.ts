@@ -10,7 +10,9 @@ import {
   requestMoreExamples,
   type AiDirection,
   type AiExample,
+  partialAiEntry,
   requestAiCore,
+  requestAiCoreStream,
   requestAiExtras,
   type AiEntry,
   type AiMeta,
@@ -127,7 +129,9 @@ async function runGenerate(
   const reused = await reuseExamples(normalized, []);
   recordReuse(reused.length);
 
-  const core = await requestAiCore(config, term, direction);
+  const core = await requestAiCoreStream(config, term, direction, (senses) => {
+    onPhase?.("core", partialAiEntry(term, senses));
+  });
   recordCore(core.meta);
   await putAiEntry({
     term: normalized,
@@ -166,7 +170,9 @@ export async function regenerateEntry(
   const record = await getAiEntry(normalized);
   const reused = await reuseExamples(normalized, []);
   void record;
-  const core = await requestAiCore(config, term, direction);
+  const core = await requestAiCoreStream(config, term, direction, (senses) => {
+    onPhase?.("core", partialAiEntry(term, senses));
+  });
   recordCore(core.meta);
   await putAiEntry({ term: normalized, entry: core.entry, meta: core.meta, savedAt: Date.now() });
   onPhase?.("core", core.entry);
