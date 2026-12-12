@@ -18,17 +18,12 @@
   .app { max-width: 460px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
   button { font: inherit; }
 
-  /* ---------- splash ---------- */
-  .splash {
-    min-height: 100vh; display: grid; place-items: center; text-align: center; gap: 14px;
-  }
+  .splash { min-height: 100vh; display: grid; place-items: center; text-align: center; }
   .splash .mark {
     width: 64px; height: 64px; border-radius: 18px; background: var(--jade); color: #fff;
     display: grid; place-items: center; font-size: 30px; margin: 0 auto;
   }
-  .splash h1 {
-    font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 12px 0 0;
-  }
+  .splash h1 { font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 12px 0 0; }
   .splash p { color: var(--muted); margin: 2px 0 0; }
   .spinner {
     width: 26px; height: 26px; border: 3px solid var(--jade); border-right-color: transparent;
@@ -36,14 +31,11 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* ---------- onboarding ---------- */
   .onboard { min-height: 100vh; display: flex; flex-direction: column; padding: 22px 18px 18px; }
   .steps { display: flex; gap: 6px; margin-bottom: 18px; }
   .steps span { height: 4px; border-radius: 3px; background: var(--line); flex: 1; }
   .steps span.on { background: var(--jade); }
-  .onboard h1 {
-    font-family: Georgia, "Times New Roman", serif; font-size: 30px; margin: 6px 0 6px;
-  }
+  .onboard h1 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; margin: 6px 0 6px; }
   .onboard > p { color: var(--muted); margin: 0 0 18px; }
   .card {
     background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
@@ -51,11 +43,8 @@
   }
   .card h2 { font-size: 16px; margin: 0 0 4px; }
   .card p { color: var(--muted); font-size: 13px; margin: 0; }
-  .card .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-  .pill {
-    border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px;
-    font-size: 12px; color: var(--muted);
-  }
+  .card .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--muted); }
   .pill.ok { border-color: var(--jade-2); color: var(--jade-2); background: var(--jade-soft); }
   .field { margin: 10px 0 0; }
   .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
@@ -63,6 +52,14 @@
     width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
     background: var(--surface); color: var(--ink); font: inherit;
   }
+  .lang-grid { display: grid; gap: 8px; }
+  .lang-card {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left;
+  }
+  .lang-card.on { border-color: var(--jade-2); background: var(--jade-soft); }
+  .lang-card strong { display: block; font-size: 16px; }
+  .lang-card small { color: var(--muted); }
   .onboard .grow { flex: 1; }
   .foot { display: flex; gap: 10px; align-items: center; padding-top: 10px; }
   .primary {
@@ -73,15 +70,12 @@
     padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px;
     background: var(--surface); color: var(--muted); cursor: pointer;
   }
-  .test-out {
-    margin-top: 10px; font-size: 12px; color: var(--muted);
-  }
+  .test-out { margin-top: 0; font-size: 12px; color: var(--muted); }
   .test-out.ok { color: var(--jade-2); }
   .test-out.fail { color: var(--bad); }
 
-  /* ---------- home / search ---------- */
   header.top {
-    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
     padding: 12px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
   }
@@ -90,14 +84,13 @@
     width: 26px; height: 26px; border-radius: 8px; background: var(--jade); color: #fff;
     display: grid; place-items: center; font-size: 14px;
   }
-  .status {
-    margin-left: auto; display: flex; gap: 6px; align-items: center;
-  }
+  .status { margin-left: auto; display: flex; gap: 6px; align-items: center; }
   .status button {
     border: 1px solid var(--line); background: var(--surface); color: var(--muted);
     border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer;
   }
   .status button.on { border-color: var(--warn); color: var(--warn); background: #fdf6e8; }
+  .status .locale { font-weight: 600; color: var(--jade); }
   main { padding: 16px; flex: 1; }
 
   .home-brand { text-align: center; padding: 18px 0 4px; }
@@ -110,7 +103,7 @@
 
   .searchbar { position: relative; margin: 18px 0 6px; }
   .searchbar input {
-    width: 100%; padding: 15px 44px 15px 44px; font: inherit; font-size: 17px;
+    width: 100%; padding: 15px 44px; font: inherit; font-size: 17px;
     border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   }
   .searchbar input:focus { outline: 2px solid var(--jade-soft); border-color: var(--jade-2); }
@@ -130,9 +123,7 @@
     font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
     margin: 0; font-weight: 600;
   }
-  .section-head button {
-    border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer;
-  }
+  .section-head button { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip {
     border: 1px solid var(--line); background: var(--surface); color: var(--ink);
@@ -141,21 +132,14 @@
   .chip:hover { border-color: var(--jade-2); color: var(--jade); }
 
   .recent-list { display: flex; flex-direction: column; }
-  .recent-row {
-    display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line);
-    padding: 11px 2px;
-  }
+  .recent-row { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding: 11px 2px; }
   .recent-row .term {
     border: 0; background: transparent; color: inherit; font: inherit; text-align: left;
     cursor: pointer; flex: 1; display: flex; align-items: baseline; gap: 10px;
   }
   .recent-row small { color: var(--muted); font-size: 12px; }
-  .recent-row .remove {
-    border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px;
-    padding: 4px 6px;
-  }
+  .recent-row .remove { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; padding: 4px 6px; }
 
-  /* typing state replaces home content */
   .suggest-head { margin: 14px 0 8px; color: var(--muted); font-size: 12px; }
   .suggest-list { display: flex; flex-direction: column; }
   .suggest-row {
@@ -173,7 +157,6 @@
   }
   .empty-suggest { color: var(--muted); padding: 18px 2px; }
 
-  /* ---------- entry ---------- */
   .entry-head { padding: 6px 0 2px; }
   .word-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .word-row h1 { font-family: Georgia, "Times New Roman", serif; font-size: 40px; margin: 0; line-height: 1.1; }
@@ -197,20 +180,18 @@
   .sense:first-of-type { border-top: 0; margin-top: 10px; }
   .sense-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .pos { font-weight: 700; color: var(--jade); font-style: italic; }
-  .zh { font-size: 17px; }
-  .en { color: var(--muted); font-size: 14px; }
+  .gloss-main { font-size: 17px; }
+  .gloss-sub { color: var(--muted); font-size: 14px; }
   .examples { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
   .examples li { padding-left: 12px; border-left: 2px solid var(--line); }
-  .examples .zh-line { color: var(--muted); display: block; margin-top: 2px; }
-  .examples .en-line { display: block; }
+  .examples .ex-sub { color: var(--muted); display: block; margin-top: 2px; }
+  .examples .ex-main { display: block; }
   mark { background: var(--jade-soft); color: inherit; border-radius: 3px; padding: 0 2px; }
-  .wlink {
-    all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong); padding-bottom: 1px;
-  }
+  .wlink { all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong); padding-bottom: 1px; }
   .wlink:hover, .wlink:focus-visible { color: var(--jade); border-bottom-color: var(--jade); }
   .wlink.mark { background: var(--jade-soft); border-bottom-color: transparent; border-radius: 3px; padding: 0 2px; }
 
-  .more-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .more-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
   .more-row small { color: var(--muted); font-size: 12px; }
   .more-row .ghost {
     border: 1px solid var(--line); background: var(--surface); color: var(--ink);
@@ -219,10 +200,7 @@
   .more-row .ghost:disabled { opacity: .5; }
 
   .section { margin-top: 22px; }
-  .section h3 {
-    font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
-    margin: 0 0 8px;
-  }
+  .section h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .note {
     margin-top: 20px; padding: 12px 14px; border-left: 3px solid var(--jade);
@@ -266,14 +244,136 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"
 const hasHan = (s) => /[\u3400-\u9fff]/.test(s);
 const directionOf = (term) => (hasHan(term) ? "zh" : "en");
 const store = {
-  get(key, fallback) {
-    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-  },
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+};
+
+const LOCALES = {
+  en: {
+    label: "English", short: "EN", lang: "en",
+    tagline: "look up any word", placeholder: "English or 中文…",
+    tryLabel: "Try", recent: "Recent", clear: "Clear",
+    emptyRecent: "Look up a word and it will be remembered here.",
+    suggestHead: "Suggestions", noSuggestion: "No suggestion yet.",
+    generateRaw: "Generate “{{term}}” with AI →",
+    back: "← Back", more: "More examples", moreHint: "3 longer sentences for this sense",
+    collocations: "Collocations", phrases: "Phrases", synonyms: "Synonyms",
+    antonyms: "Antonyms", family: "Word family", seenIn: "Seen in other entries",
+    from: "from “{{word}}”", aiGenerated: "AI generated", offlineCopy: "Offline copy",
+    cached: "cached", complete: "complete", extrasLoading: "extras loading",
+    confidence: "confidence {{n}}%", generating: "generating",
+    writing: "Writing the entry…", addingExtras: "Adding collocations, synonyms and phrases…",
+    regenerate: "Regenerate", core: "core", extras: "extras",
+    aiOn: "AI on", offline: "Offline",
+    notInOffline: "“{{term}}” is not in the offline dictionary. Turn AI on to generate it.",
+    generateOnline: "Generate online", couldNotGenerate: "Could not generate “{{term}}”.",
+    tryAgain: "Try again",
+    onbLangTitle: "Choose your language",
+    onbLangBody: "The interface and the order of definitions follow this choice.",
+    onbWelcomeTitle: "Welcome",
+    onbWelcomeBody: "Souzi writes the entry each time you look a word up — definitions, examples, collocations.",
+    onbDiffTitle: "What makes it different",
+    onbDiffBody: "No fixed dictionary blob. The model writes for the word you asked, in the sense you asked, with examples you can click.",
+    onbFallbackTitle: "Offline fallback",
+    onbFallbackBody: "A compact English dictionary stays on the device. It is used when the model cannot be reached.",
+    onbOfflineTitle: "Offline dictionary",
+    onbOfflineBody: "Included with the app. Nothing to configure.",
+    onbCoreTitle: "English core", onbCoreBody: "30,000 entries · bundled", installed: "installed",
+    onbChineseTitle: "Chinese dictionary", onbChineseBody: "About 4 MB · 130k words", onbChineseState: "installed in this demo",
+    onbFullTitle: "Full English dictionary", onbFullBody: "About 42 MB · 770k entries · optional", notInstalled: "not installed",
+    onbConnectTitle: "Connect a model",
+    onbConnectBody: "Souzi asks one model to write entries. Test it before you continue.",
+    provider: "Provider", model: "Model", apiKey: "API key",
+    test: "Test connection", testRunning: "Running a real entry…",
+    testWorks: "Works · {{ms}} ms · {{n}} sense(s)", testFailed: "Failed · {{error}}",
+    keyNote: "This prototype keeps the key on the local server; the app stores it in Android Keystore.",
+    continue: "Continue", start: "Start", backStep: "Back"
+  },
+  "zh-Hans": {
+    label: "简体中文", short: "简", lang: "zh-Hans",
+    tagline: "查任何词", placeholder: "输入英文或中文…",
+    tryLabel: "试试", recent: "最近查询", clear: "清除",
+    emptyRecent: "查过的词会记录在这里。",
+    suggestHead: "输入建议", noSuggestion: "暂无建议。",
+    generateRaw: "用 AI 生成“{{term}}”→“",
+    back: "← 返回", more: "更多例句", moreHint: "为本义项再生成 3 个更长的句子",
+    collocations: "常见搭配", phrases: "短语", synonyms: "近义词",
+    antonyms: "反义词", family: "同根词", seenIn: "其他词条中的例句",
+    from: "来自“{{word}}”", aiGenerated: "AI 生成", offlineCopy: "离线副本",
+    cached: "已缓存", complete: "已完成", extrasLoading: "扩展生成中",
+    confidence: "置信度 {{n}}%", generating: "生成中",
+    writing: "正在撰写词条…", addingExtras: "正在补充搭配、近义词和短语…",
+    regenerate: "重新生成", core: "主体", extras: "扩展",
+    aiOn: "AI 已开", offline: "离线",
+    notInOffline: "“{{term}}”不在离线词典中，请开启 AI 生成。",
+    generateOnline: "联网生成", couldNotGenerate: "无法生成“{{term}}”。",
+    tryAgain: "重试",
+    onbLangTitle: "选择语言",
+    onbLangBody: "界面语言和释义的显示顺序会依据此选择。",
+    onbWelcomeTitle: "欢迎",
+    onbWelcomeBody: "Souzi 会在你查询时即时撰写词条：释义、例句、搭配。",
+    onbDiffTitle: "不同之处",
+    onbDiffBody: "不是固定的词典内容，模型针对你要查的词和义项来写，例句可以点击继续查。",
+    onbFallbackTitle: "离线兜底",
+    onbFallbackBody: "设备上保留一份精简英文词典，模型不可用时使用。",
+    onbOfflineTitle: "离线词典",
+    onbOfflineBody: "随应用提供，无需配置。",
+    onbCoreTitle: "英文核心词典", onbCoreBody: "30,000 条 · 已内置", installed: "已安装",
+    onbChineseTitle: "中英词典", onbChineseBody: "约 4 MB · 13 万词", onbChineseState: "此演示中已安装",
+    onbFullTitle: "完整英文词典", onbFullBody: "约 42 MB · 77 万条 · 可选", notInstalled: "未安装",
+    onbConnectTitle: "连接模型",
+    onbConnectBody: "Souzi 让一个模型来写词条，继续前请先测试。",
+    provider: "服务商", model: "模型", apiKey: "API 密钥",
+    test: "测试连接", testRunning: "正在生成真实词条…",
+    testWorks: "连接成功 · {{ms}} ms · {{n}} 个义项", testFailed: "失败 · {{error}}",
+    keyNote: "原型把密钥保存在本地服务器；正式应用会存入 Android Keystore。",
+    continue: "继续", start: "开始", backStep: "上一步"
+  },
+  "zh-Hant": {
+    label: "繁體中文", short: "繁", lang: "zh-Hant",
+    tagline: "查任何詞", placeholder: "輸入英文或中文…",
+    tryLabel: "試試", recent: "最近查詢", clear: "清除",
+    emptyRecent: "查過的詞會記錄在這裡。",
+    suggestHead: "輸入建議", noSuggestion: "暫無建議。",
+    generateRaw: "用 AI 產生「{{term}}」→",
+    back: "← 返回", more: "更多例句", moreHint: "為本義項再產生 3 個更長的句子",
+    collocations: "常見搭配", phrases: "片語", synonyms: "近義詞",
+    antonyms: "反義詞", family: "同根詞", seenIn: "其他詞條中的例句",
+    from: "來自「{{word}}」", aiGenerated: "AI 產生", offlineCopy: "離線副本",
+    cached: "已快取", complete: "已完成", extrasLoading: "擴充產生中",
+    confidence: "信心度 {{n}}%", generating: "產生中",
+    writing: "正在撰寫詞條…", addingExtras: "正在補充搭配、近義詞和片語…",
+    regenerate: "重新產生", core: "主體", extras: "擴充",
+    aiOn: "AI 已開", offline: "離線",
+    notInOffline: "「{{term}}」不在離線詞典中，請開啟 AI 產生。",
+    generateOnline: "連線產生", couldNotGenerate: "無法產生「{{term}}」。",
+    tryAgain: "重試",
+    onbLangTitle: "選擇語言",
+    onbLangBody: "介面語言和釋義的顯示順序會依此選擇。",
+    onbWelcomeTitle: "歡迎",
+    onbWelcomeBody: "Souzi 會在查詢時即時撰寫詞條：釋義、例句、搭配。",
+    onbDiffTitle: "不同之處",
+    onbDiffBody: "不是固定的詞典內容，模型針對你要查的詞和義項來寫，例句可以點擊繼續查。",
+    onbFallbackTitle: "離線備援",
+    onbFallbackBody: "裝置上保留一份精簡英文詞典，模型無法使用時採用。",
+    onbOfflineTitle: "離線詞典",
+    onbOfflineBody: "隨應用提供，無需設定。",
+    onbCoreTitle: "英文核心詞典", onbCoreBody: "30,000 條 · 已內建", installed: "已安裝",
+    onbChineseTitle: "中英詞典", onbChineseBody: "約 4 MB · 13 萬詞", onbChineseState: "此示範中已安裝",
+    onbFullTitle: "完整英文詞典", onbFullBody: "約 42 MB · 77 萬條 · 可選", notInstalled: "未安裝",
+    onbConnectTitle: "連接模型",
+    onbConnectBody: "Souzi 讓一個模型來寫詞條，繼續前請先測試。",
+    provider: "服務商", model: "模型", apiKey: "API 金鑰",
+    test: "測試連線", testRunning: "正在產生真實詞條…",
+    testWorks: "連線成功 · {{ms}} ms · {{n}} 個義項", testFailed: "失敗 · {{error}}",
+    keyNote: "原型把金鑰保存在本機伺服器；正式應用會存入 Android Keystore。",
+    continue: "繼續", start: "開始", backStep: "上一步"
+  }
 };
 
 const state = {
   onboarded: store.get("souzi-proto-onboarded", false),
+  locale: store.get("souzi-proto-locale", "en"),
   step: 0,
   offline: store.get("souzi-proto-offline", false),
   recents: store.get("souzi-proto-recents", []),
@@ -285,8 +385,26 @@ const state = {
 let current = null;
 let suggestTimer = null;
 
+function t(key, vars) {
+  const catalog = LOCALES[state.locale] ?? LOCALES.en;
+  let text = catalog[key] ?? LOCALES.en[key] ?? key;
+  for (const [name, value] of Object.entries(vars ?? {})) {
+    text = text.replaceAll(`{{${name}}}`, String(value));
+  }
+  return text;
+}
+const uiLatin = () => state.locale === "en";
+
+function setLocale(locale) {
+  state.locale = locale;
+  store.set("souzi-proto-locale", locale);
+  document.documentElement.lang = LOCALES[locale].lang;
+}
+
 /* ================= splash ================= */
+splash();
 setTimeout(() => {
+  setLocale(state.locale);
   state.onboarded ? home() : onboarding();
 }, 900);
 
@@ -301,74 +419,61 @@ function splash() {
       </div>
     </div>`;
 }
-splash();
 
 /* ================= onboarding ================= */
 function onboarding() {
   const steps = [
     {
-      title: "Welcome",
-      body: "Souzi writes the entry each time you look a word up — definitions, examples, collocations.",
+      title: t("onbLangTitle"),
+      body: t("onbLangBody"),
       render: () => `
-        <div class="card">
-          <h2>What makes it different</h2>
-          <p>No fixed dictionary blob. The model writes for the word you asked, in the sense you asked, with examples you can click.</p>
-        </div>
-        <div class="card">
-          <h2>Offline fallback</h2>
-          <p>A compact English dictionary stays on the device. It is used when the model cannot be reached.</p>
+        <div class="lang-grid">
+          ${Object.entries(LOCALES).map(([code, locale]) => `
+            <button class="lang-card ${state.locale === code ? "on" : ""}" data-locale="${code}">
+              <div><strong>${esc(locale.label)}</strong><small>${code === "en" ? "English first" : "中文优先"}</small></div>
+            </button>`).join("")}
         </div>`
     },
     {
-      title: "Offline dictionary",
-      body: "Included with the app. Nothing to configure.",
+      title: t("onbWelcomeTitle"),
+      body: t("onbWelcomeBody"),
       render: () => `
-        <div class="card">
-          <h2>English core</h2>
-          <p>30,000 entries · bundled</p>
-          <div class="row"><span class="pill ok">installed</span></div>
-        </div>
-        <div class="card">
-          <h2>Chinese dictionary</h2>
-          <p>About 4 MB · 130k words</p>
-          <div class="row"><span class="pill ok">installed in this demo</span></div>
-        </div>
-        <div class="card">
-          <h2>Full English dictionary</h2>
-          <p>About 42 MB · 770k entries · optional</p>
-          <div class="row"><span class="pill">not installed</span></div>
-        </div>`
+        <div class="card"><h2>${t("onbDiffTitle")}</h2><p>${t("onbDiffBody")}</p></div>
+        <div class="card"><h2>${t("onbFallbackTitle")}</h2><p>${t("onbFallbackBody")}</p></div>`
     },
     {
-      title: "Connect a model",
-      body: "Souzi asks one model to write entries. Test it before you continue.",
+      title: t("onbOfflineTitle"),
+      body: t("onbOfflineBody"),
+      render: () => `
+        <div class="card"><h2>${t("onbCoreTitle")}</h2><p>${t("onbCoreBody")}</p>
+          <div class="row"><span class="pill ok">${t("installed")}</span></div></div>
+        <div class="card"><h2>${t("onbChineseTitle")}</h2><p>${t("onbChineseBody")}</p>
+          <div class="row"><span class="pill ok">${t("onbChineseState")}</span></div></div>
+        <div class="card"><h2>${t("onbFullTitle")}</h2><p>${t("onbFullBody")}</p>
+          <div class="row"><span class="pill">${t("notInstalled")}</span></div></div>`
+    },
+    {
+      title: t("onbConnectTitle"),
+      body: t("onbConnectBody"),
       render: () => `
         <div class="card">
-          <div class="field">
-            <label>Provider</label>
+          <div class="field"><label>${t("provider")}</label>
             <select id="ob-provider">
               <option value="https://opencode.ai/zen/go/v1">OpenCode Go</option>
               <option value="https://api.deepseek.com/v1">DeepSeek</option>
               <option value="https://api.openai.com/v1">OpenAI</option>
               <option value="http://127.0.0.1:11434/v1">Ollama (local)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Model</label>
-            <input id="ob-model" value="deepseek-v4.1-flash" autocomplete="off">
-          </div>
-          <div class="field">
-            <label>API key</label>
-            <input id="ob-key" type="password" placeholder="sk-…" autocomplete="off">
-          </div>
+            </select></div>
+          <div class="field"><label>${t("model")}</label>
+            <input id="ob-model" value="deepseek-v4.1-flash" autocomplete="off"></div>
+          <div class="field"><label>${t("apiKey")}</label>
+            <input id="ob-key" type="password" placeholder="sk-…" autocomplete="off"></div>
           <div class="row">
-            <button class="secondary" id="ob-test" type="button">Test connection</button>
+            <button class="secondary" id="ob-test" type="button">${t("test")}</button>
             <span class="test-out" id="ob-out"></span>
           </div>
         </div>
-        <p class="field" style="color:var(--muted);font-size:12px">
-          This prototype keeps the key on the local server; the app stores it in Android Keystore.
-        </p>`
+        <p style="color:var(--muted);font-size:12px">${t("keyNote")}</p>`
     }
   ];
 
@@ -381,11 +486,17 @@ function onboarding() {
       ${step.render()}
       <div class="grow"></div>
       <div class="foot">
-        ${state.step > 0 ? `<button class="secondary" id="ob-back">Back</button>` : ""}
-        <button class="primary" id="ob-next">${state.step === steps.length - 1 ? "Start" : "Continue"}</button>
+        ${state.step > 0 ? `<button class="secondary" id="ob-back">${t("backStep")}</button>` : ""}
+        <button class="primary" id="ob-next">${state.step === steps.length - 1 ? t("start") : t("continue")}</button>
       </div>
     </div>`;
 
+  app.querySelectorAll("[data-locale]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setLocale(button.dataset.locale);
+      onboarding();
+    });
+  });
   document.getElementById("ob-next").addEventListener("click", () => {
     if (state.step === steps.length - 1) {
       state.onboarded = true;
@@ -403,7 +514,7 @@ function onboarding() {
   document.getElementById("ob-test")?.addEventListener("click", async () => {
     const out = document.getElementById("ob-out");
     out.className = "test-out";
-    out.textContent = "Running a real entry…";
+    out.textContent = t("testRunning");
     const started = performance.now();
     try {
       const response = await fetch("/api/core", {
@@ -413,10 +524,10 @@ function onboarding() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || response.status);
       out.className = "test-out ok";
-      out.textContent = `Works · ${Math.round(performance.now() - started)} ms · ${data.entry.senses.length} sense(s)`;
+      out.textContent = t("testWorks", { ms: Math.round(performance.now() - started), n: data.entry.senses.length });
     } catch (error) {
       out.className = "test-out fail";
-      out.textContent = `Failed · ${error.message}`;
+      out.textContent = t("testFailed", { error: error.message });
     }
   });
 }
@@ -429,25 +540,44 @@ function home() {
   requestAnimationFrame(() => document.getElementById("search")?.focus());
 }
 
+function header() {
+  return `<header class="top">
+    <div class="brand"><span class="brand-mark">字</span> Souzi</div>
+    <div class="status">
+      <button class="locale" id="locale">${LOCALES[state.locale].short}</button>
+      <button id="offline" class="${state.offline ? "on" : ""}">${state.offline ? t("offline") : t("aiOn")}</button>
+    </div>
+  </header>`;
+}
+
+function bindHeader() {
+  document.getElementById("offline")?.addEventListener("click", () => {
+    state.offline = !state.offline;
+    store.set("souzi-proto-offline", state.offline);
+    state.stack.length ? renderEntry(state.stack[state.stack.length - 1]) : renderHome();
+  });
+  document.getElementById("locale")?.addEventListener("click", () => {
+    const order = ["en", "zh-Hans", "zh-Hant"];
+    const next = order[(order.indexOf(state.locale) + 1) % order.length];
+    setLocale(next);
+    state.stack.length ? renderEntry(state.stack[state.stack.length - 1]) : renderHome();
+  });
+}
+
 function renderHome() {
   const typing = state.query.trim().length > 0;
   app.innerHTML = `
-    <header class="top">
-      <div class="brand"><span class="brand-mark">字</span> Souzi</div>
-      <div class="status">
-        <button id="offline" class="${state.offline ? "on" : ""}">${state.offline ? "Offline" : "AI on"}</button>
-      </div>
-    </header>
+    ${header()}
     <main>
       ${typing ? "" : `
         <section class="home-brand">
           <div class="mark">字</div>
           <h1>Souzi</h1>
-          <p>搜字 · look up any word</p>
+          <p>搜字 · ${t("tagline")}</p>
         </section>`}
       <div class="searchbar ${typing ? "has-text" : ""}">
         <span class="icon">⌕</span>
-        <input id="search" placeholder="English or 中文…" autocomplete="off"
+        <input id="search" placeholder="${esc(t("placeholder"))}" autocomplete="off"
                value="${esc(state.query)}" aria-label="Search">
         <button class="clear" id="clear" aria-label="Clear">✕</button>
       </div>
@@ -464,44 +594,39 @@ function renderHome() {
     renderHome();
     document.getElementById("search").focus();
   });
-  document.getElementById("offline").addEventListener("click", () => {
-    state.offline = !state.offline;
-    store.set("souzi-proto-offline", state.offline);
-    renderHome();
-  });
+  bindHeader();
   bindHomeActions();
   if (typing) input.setSelectionRange(input.value.length, input.value.length);
 }
 
 function homeView() {
   return `
-    <div class="section-head"><h2>Try</h2></div>
+    <div class="section-head"><h2>${t("tryLabel")}</h2></div>
     <div class="chips">
       ${["serendipity","labubu","run","ubiquitous","打卡","内卷"].map((w) => `<button class="chip" data-term="${w}">${w}</button>`).join("")}
     </div>
     ${state.recents.length ? `
-      <div class="section-head"><h2>Recent</h2><button id="clear-recents">Clear</button></div>
+      <div class="section-head"><h2>${t("recent")}</h2><button id="clear-recents">${t("clear")}</button></div>
       <div class="recent-list">
         ${state.recents.map((term) => `
           <div class="recent-row">
             <button class="term" data-term="${esc(term)}"><span>${esc(term)}</span><small>${hasHan(term) ? "中文" : "English"}</small></button>
-            <button class="remove" data-remove="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>
+            <button class="remove" data-remove="${esc(term)}" aria-label="Remove">✕</button>
           </div>`).join("")}
-      </div>` : `
-      <p class="empty-suggest" style="margin-top:22px">Look up a word and it will be remembered here.</p>`}
+      </div>` : `<p class="empty-suggest" style="margin-top:22px">${t("emptyRecent")}</p>`}
   `;
 }
 
 function suggestionView() {
   if (!state.suggestions.length) {
     return `
-      <p class="suggest-head">No suggestion yet.</p>
+      <p class="suggest-head">${t("noSuggestion")}</p>
       <div class="suggest-actions">
-        <button id="generate-raw">Generate “${esc(state.query.trim())}” with AI →</button>
+        <button id="generate-raw">${t("generateRaw", { term: state.query.trim() })}</button>
       </div>`;
   }
   return `
-    <p class="suggest-head">Suggestions · content replaced as you type</p>
+    <p class="suggest-head">${t("suggestHead")} · ${state.suggestions.length}</p>
     <div class="suggest-list">
       ${state.suggestions.map((item, index) => `
         <button class="suggest-row ${index === state.active ? "active" : ""}" data-suggest="${esc(item.term)}">
@@ -510,7 +635,7 @@ function suggestionView() {
         </button>`).join("")}
     </div>
     <div class="suggest-actions">
-      <button id="generate-raw">Generate “${esc(state.query.trim())}” with AI →</button>
+      <button id="generate-raw">${t("generateRaw", { term: state.query.trim() })}</button>
     </div>`;
 }
 
@@ -598,7 +723,7 @@ function headerSkeleton(term) {
   return `
     <div class="entry-head">
       <div class="word-row"><h1>${esc(term)}</h1></div>
-      <div class="badges"><span class="badge ai">generating</span></div>
+      <div class="badges"><span class="badge ai">${t("generating")}</span></div>
     </div>
     <section class="sense">
       <div class="shimmer sk-line w45"></div>
@@ -606,29 +731,20 @@ function headerSkeleton(term) {
       <div class="shimmer sk-line w70"></div>
       <div class="shimmer sk-line w88"></div>
     </section>
-    <p class="pending"><span class="dot"></span> Writing the entry…</p>`;
+    <p class="pending"><span class="dot"></span> ${t("writing")}</p>`;
 }
 
 async function renderEntry(term) {
   const dir = directionOf(term);
-  app.innerHTML = `
-    <header class="top">
-      <div class="brand"><span class="brand-mark">字</span> Souzi</div>
-      <div class="status"><button id="offline" class="${state.offline ? "on" : ""}">${state.offline ? "Offline" : "AI on"}</button></div>
-    </header>
-    <main>
-      <button class="back" id="back">← Back</button>
-      ${headerSkeleton(term)}
-    </main>`;
+  app.innerHTML = `${header()}<main>
+    <button class="back" id="back">${t("back")}</button>
+    ${headerSkeleton(term)}
+  </main>`;
+  bindHeader();
   document.getElementById("back").addEventListener("click", () => {
     state.stack.pop();
     const previous = state.stack[state.stack.length - 1];
     if (previous) renderEntry(previous); else home();
-  });
-  document.getElementById("offline").addEventListener("click", () => {
-    state.offline = !state.offline;
-    store.set("souzi-proto-offline", state.offline);
-    renderEntry(term);
   });
 
   if (state.offline) {
@@ -636,13 +752,12 @@ async function renderEntry(term) {
       const response = await fetch(`/api/static?term=${encodeURIComponent(term)}&direction=${dir}`);
       const data = await response.json();
       if (!data.entry) {
-        app.innerHTML = `
-          <header class="top"><div class="brand"><span class="brand-mark">字</span> Souzi</div></header>
-          <main>
-            <button class="back" id="back">← Back</button>
-            <div class="error">“${esc(term)}” is not in the offline dictionary. Turn AI on to generate it.
-              <br><button class="back" id="retry" style="margin-top:8px">Generate online</button></div>
-          </main>`;
+        app.innerHTML = `${header()}<main>
+          <button class="back" id="back">${t("back")}</button>
+          <div class="error">${t("notInOffline", { term })}<br>
+            <button class="back" id="retry" style="margin-top:8px">${t("generateOnline")}</button></div>
+        </main>`;
+        bindHeader();
         document.getElementById("back").addEventListener("click", () => { state.stack.pop(); home(); });
         document.getElementById("retry").addEventListener("click", () => {
           state.offline = false; store.set("souzi-proto-offline", false); renderEntry(term);
@@ -667,9 +782,7 @@ async function renderEntry(term) {
     if (!coreResponse.ok) throw new Error(core.error || coreResponse.status);
     paint(core.entry, {
       ms: Math.round(performance.now() - started),
-      meta: core.meta,
-      reused: core.reused || [],
-      cached: core.cached
+      meta: core.meta, reused: core.reused || [], cached: core.cached
     }, "extras");
 
     const extrasStart = performance.now();
@@ -681,72 +794,78 @@ async function renderEntry(term) {
     if (!extrasResponse.ok) throw new Error(extras.error || extrasResponse.status);
     applyExtras(extras.extras, Math.round(performance.now() - extrasStart), term, dir);
   } catch (error) {
-    app.innerHTML = `
-      <main>
-        <button class="back" id="back">← Back</button>
-        <div class="error">Could not generate “${esc(term)}”.<br><small>${esc(error.message)}</small>
-          <br><button class="back" id="retry" style="margin-top:8px">Try again</button></div>
-      </main>`;
+    app.innerHTML = `<main>
+      <button class="back" id="back">${t("back")}</button>
+      <div class="error">${t("couldNotGenerate", { term })}<br><small>${esc(error.message)}</small>
+        <br><button class="back" id="retry" style="margin-top:8px">${t("tryAgain")}</button></div>
+    </main>`;
     document.getElementById("back").addEventListener("click", () => { state.stack.pop(); home(); });
     document.getElementById("retry").addEventListener("click", () => renderEntry(term));
   }
 }
 
 function paint(entry, info, extrasState) {
-  const dir = directionOf(entry.headword || "");
+  const primaryLang = state.locale === "en" ? "en" : "zh";
+  const secondaryLang = primaryLang === "en" ? "zh" : "en";
+  const entryLatin = !hasHan(entry.headword || "");
   const low = entry.confidence != null && entry.confidence < 0.4;
   const caveat = entry.caveat && (entry.caveat.zh || entry.caveat.en) ? entry.caveat : null;
+
   const senses = (entry.senses || []).map((sense, senseIndex) => {
+    const mainGloss = primaryLang === "en" ? (sense.en || sense.zh) : (sense.zh || sense.en);
+    const subGloss = primaryLang === "en" ? (sense.zh || "") : (sense.en || "");
     const examples = (sense.examples || []).length
       ? `<ul class="examples">${sense.examples.map((example) => {
-          const primary = dir === "zh" ? example.zh : example.en;
-          const secondary = dir === "zh" ? example.en : example.zh;
-          return `<li><span class="en-line">${highlight(entry.headword, primary)}</span>
-            <span class="zh-line">${esc(secondary)}</span></li>`;
+          const primary = primaryLang === "en" ? example.en : example.zh;
+          const secondary = secondaryLang === "en" ? example.en : example.zh;
+          const primaryIsEnglish = primaryLang === "en";
+          const headwordMatches = (primaryIsEnglish && entryLatin) || (!primaryIsEnglish && !entryLatin);
+          const primaryHtml = headwordMatches ? highlight(entry.headword, primary) : esc(primary);
+          const secondaryHtml = (!primaryIsEnglish && entryLatin && secondary)
+            ? highlight(entry.headword, secondary)
+            : esc(secondary);
+          return `<li><span class="ex-main">${primaryHtml}</span>
+            <span class="ex-sub" lang="${primaryIsEnglish ? "zh-Hans" : "en"}">${secondaryHtml}</span></li>`;
         }).join("")}</ul>`
       : "";
     return `<section class="sense">
       <div class="sense-head">
         <span class="pos">${esc(sense.pos || "")}</span>
-        <span class="zh" lang="zh-Hans">${esc(sense.zh || "")}</span>
-        ${sense.en ? `<span class="en" lang="en">${esc(sense.en)}</span>` : ""}
+        <span class="gloss-main" lang="${primaryLang === "en" ? "en" : "zh-Hans"}">${esc(mainGloss)}</span>
+        ${subGloss ? `<span class="gloss-sub" lang="${secondaryLang === "en" ? "en" : "zh-Hans"}">${esc(subGloss)}</span>` : ""}
       </div>
       ${examples}
       ${entry.offline ? "" : `<div class="more-row">
-        <button class="ghost more-sense" data-sense="${senseIndex}">More examples</button>
-        <small>3 longer sentences for this sense</small>
+        <button class="ghost more-sense" data-sense="${senseIndex}">${t("more")}</button>
+        <small>${t("moreHint")}</small>
       </div>`}
     </section>`;
   }).join("");
 
   const reused = (info.reused || []).length ? `
     <section class="section">
-      <h3>Seen in other entries</h3>
+      <h3>${t("seenIn")}</h3>
       <ul class="examples reused">
         ${info.reused.map((item) => `<li><span>${esc(item.en)}</span>
-          <span class="zh-line">${esc(item.zh)}</span>
-          <span class="source">from “${esc(item.source)}”</span></li>`).join("")}
+          <span class="ex-sub">${esc(item.zh)}</span>
+          <span class="source">${t("from", { word: item.source })}</span></li>`).join("")}
       </ul>
     </section>` : "";
 
   const extrasSkeleton = `
     <section class="section">
-      <h3>Collocations &amp; usage</h3>
+      <h3>${t("collocations")} &amp; usage</h3>
       <div class="pills">
         <span class="shimmer sk-chip"></span><span class="shimmer sk-chip"></span><span class="shimmer sk-chip"></span>
         <span class="shimmer sk-chip"></span><span class="shimmer sk-chip"></span>
       </div>
       <div class="shimmer sk-line w70" style="margin-top:12px"></div>
-      <p class="pending" style="margin-top:10px"><span class="dot"></span> Adding collocations, synonyms and phrases…</p>
+      <p class="pending" style="margin-top:10px"><span class="dot"></span> ${t("addingExtras")}</p>
     </section>`;
 
-  app.innerHTML = `
-    <header class="top">
-      <div class="brand"><span class="brand-mark">字</span> Souzi</div>
-      <div class="status"><button id="offline" class="${state.offline ? "on" : ""}">${state.offline ? "Offline" : "AI on"}</button></div>
-    </header>
+  app.innerHTML = `${header()}
     <main>
-      <button class="back" id="back">← Back</button>
+      <button class="back" id="back">${t("back")}</button>
       <div class="entry-head">
         <div class="word-row">
           <h1>${esc(entry.headword)}</h1>
@@ -754,35 +873,33 @@ function paint(entry, info, extrasState) {
           ${entry.phonetic ? `<span class="pron">/${esc(entry.phonetic)}/</span>` : ""}
         </div>
         <div class="badges">
-          <span class="badge ${entry.offline ? "" : "ai"}">${entry.offline ? "offline copy" : "AI generated"}</span>
+          <span class="badge ${entry.offline ? "" : "ai"}">${entry.offline ? t("offlineCopy") : t("aiGenerated")}</span>
           ${entry.kind && entry.kind !== "word" ? `<span class="badge">${esc(entry.kind)}</span>` : ""}
-          ${entry.confidence != null ? `<span class="badge ${low ? "low" : ""}">confidence ${Math.round(entry.confidence * 100)}%</span>` : ""}
-          ${info.cached ? `<span class="badge">cached</span>` : ""}
-          ${info.offline ? "" : `<span class="badge">${extrasState === "extras" ? "extras loading" : "complete"}</span>`}
+          ${entry.confidence != null ? `<span class="badge ${low ? "low" : ""}">${t("confidence", { n: Math.round(entry.confidence * 100) })}</span>` : ""}
+          ${info.cached ? `<span class="badge">${t("cached")}</span>` : ""}
+          ${info.offline ? "" : `<span class="badge">${extrasState === "extras" ? t("extrasLoading") : t("complete")}</span>`}
         </div>
-        ${caveat ? `<div class="caveat ${low ? "" : "note"}"><p lang="zh-Hans">${esc(caveat.zh)}</p><p lang="en">${esc(caveat.en)}</p></div>` : ""}
+        ${caveat ? `<div class="caveat ${low ? "" : "note"}">
+          <p>${esc(primaryLang === "en" ? caveat.en : caveat.zh)}</p>
+          <p>${esc(primaryLang === "en" ? caveat.zh : caveat.en)}</p></div>` : ""}
       </div>
       ${senses}
       <div id="extras">${extrasState === "extras" ? extrasSkeleton : ""}</div>
       ${reused}
       <div class="meta" id="meta">
-        ${entry.offline ? `<span>Bundled dictionary · no model call</span>` : `<span id="timing">core ${info.ms ?? info.meta?.ms ?? "?"} ms</span><span>${esc(info.meta?.model || "")}</span>`}
-        <span class="spacer"></span>
-        <button id="again">Regenerate</button>
+        ${entry.offline ? `<span>${t("offlineCopy")}</span>` : `<span id="timing">${t("core")} ${info.ms ?? info.meta?.ms ?? "?"} ms</span><span>${esc(info.meta?.model || "")}</span>`}
+        <span style="flex:1"></span>
+        <button id="again">${t("regenerate")}</button>
       </div>
     </main>`;
 
-  current = { entry, info, dir, extras: null, extrasMs: null, extrasState };
+  current = { entry, info, dir: directionOf(entry.headword || ""), extras: null, extrasMs: null, extrasState };
+  bindHeader();
 
   document.getElementById("back").addEventListener("click", () => {
     state.stack.pop();
     const previous = state.stack[state.stack.length - 1];
     if (previous) renderEntry(previous); else home();
-  });
-  document.getElementById("offline").addEventListener("click", () => {
-    state.offline = !state.offline;
-    store.set("souzi-proto-offline", state.offline);
-    renderEntry(entry.headword);
   });
   document.getElementById("again").addEventListener("click", () => renderEntry(entry.headword));
   document.querySelectorAll(".more-sense").forEach((button) => {
@@ -815,7 +932,7 @@ function bindWordLinks() {
 async function moreExamples(senseIndex = 0) {
   if (!current) return;
   const button = document.querySelector(`.more-sense[data-sense="${senseIndex}"]`);
-  if (button) { button.disabled = true; button.textContent = "Writing more…"; }
+  if (button) { button.disabled = true; button.textContent = "…"; }
   const { entry, dir } = current;
   const sense = entry.senses[senseIndex];
   if (!sense) return;
@@ -835,7 +952,7 @@ async function moreExamples(senseIndex = 0) {
     paint(entry, savedInfo, savedExtras ? null : savedState);
     if (savedExtras) applyExtras(savedExtras, savedMs, entry.headword, dir);
   } catch (error) {
-    if (button) { button.disabled = false; button.textContent = "More examples"; }
+    if (button) { button.disabled = false; button.textContent = t("more"); }
     alert(error.message);
   }
 }
@@ -844,11 +961,11 @@ function applyExtras(extras, ms, term, dir) {
   const host = document.getElementById("extras");
   if (!host) return;
   const groups = [
-    ["Collocations", (extras.collocations || []).map((item) => item.en + (item.zh ? ` · ${item.zh}` : ""))],
-    ["Phrases", (extras.phrases || []).map((item) => item.en + (item.zh ? ` · ${item.zh}` : ""))],
-    ["Synonyms", (extras.synonyms || []).map((item) => item.word)],
-    ["Antonyms", (extras.antonyms || []).map((item) => item.word)],
-    ["Word family", (extras.family || []).map((item) => item.word)],
+    [t("collocations"), (extras.collocations || []).map((item) => item.en + (item.zh ? ` · ${item.zh}` : ""))],
+    [t("phrases"), (extras.phrases || []).map((item) => item.en + (item.zh ? ` · ${item.zh}` : ""))],
+    [t("synonyms"), (extras.synonyms || []).map((item) => item.word)],
+    [t("antonyms"), (extras.antonyms || []).map((item) => item.word)],
+    [t("family"), (extras.family || []).map((item) => item.word)],
   ].filter(([, items]) => items.length);
   host.innerHTML = groups.map(([label, items]) => `
     <section class="section"><h3>${label}</h3>
@@ -868,10 +985,10 @@ function applyExtras(extras, ms, term, dir) {
   }
   const timing = document.getElementById("timing");
   if (timing && current?.info?.ms) {
-    timing.textContent = `core ${current.info.ms} ms · extras ${ms} ms`;
+    timing.textContent = `${t("core")} ${current.info.ms} ms · ${t("extras")} ${ms} ms`;
   }
   document.querySelectorAll(".badge").forEach((badge) => {
-    if (badge.textContent === "extras loading") badge.textContent = "complete";
+    if (badge.textContent === t("extrasLoading")) badge.textContent = t("complete");
   });
 }
 </script>

@@ -15,14 +15,17 @@ The key stays on the machine; the browser never sees it.
 ## Flow (mirrors the shipped app)
 
 1. **Boot splash** — brand mark and spinner while the app opens.
-2. **Onboarding** — welcome, offline dictionary cards, then model connection with a
-   real test call. Progress dots, Back/Continue, persisted completion.
+2. **Onboarding** — language (English / 简体 / 繁體), welcome, offline dictionary
+   cards, then model connection with a real test call. Progress dots,
+   Back/Continue, persisted completion.
 3. **Home** — brand header, large search field, "Try" chips, and recent lookups
    (removable, clearable).
 4. **Typing replaces the content** — the home sections give way to a suggestion
    list (English frequency-ranked, Chinese HSK-tagged) with keyboard navigation.
 5. **Entry** — the generated document, with word links, More examples, extras
-   skeleton and offline fallback.
+   skeleton and offline fallback. Definitions and examples follow the chosen UI
+   locale: English first for `en`, Chinese first for the Chinese locales,
+   regardless of which language was searched.
 
 ## What it demonstrates
 
