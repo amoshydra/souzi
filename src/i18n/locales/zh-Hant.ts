@@ -679,5 +679,12 @@ export const zhHant = {
     missingKey: "本裝置上找不到你的 API 金鑰，請在「設定」中重新儲存。",
     hiddenSuggestions_one: "有 1 個相關詞未在詞典中找到，已隱藏。",
     hiddenSuggestions_other: "有 {{count}} 個相關詞未在詞典中找到，已隱藏。",
+    allowHttpTitle: "本機伺服器",
+    allowHttpBody: "公開模型服務必須使用 HTTPS。只有使用自己網路中的模型時才需要開啟。",
+    allowHttpLabel: "允許本機伺服器使用 HTTP",
+    allowHttpWarning: "金鑰會以未加密方式傳送到該伺服器，請只在可信網路中使用。",
+    insecureEndpoint: "該位址只允許 HTTPS。請使用本機網路位址，或在「設定」中開啟本機 HTTP。",
+    cleartextOff: "本機 HTTP 未開啟。請在「設定」中開啟「允許本機伺服器使用 HTTP」，或改用 HTTPS。",
+    invalidEndpoint: "這個位址不是有效的網址。",
   },
 } satisfies DeepString<EnglishCatalog>;

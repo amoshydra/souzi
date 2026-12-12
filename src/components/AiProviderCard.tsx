@@ -42,6 +42,15 @@ export function AiProviderCard({
     });
   }, []);
 
+  const describeError = (error: unknown): string => {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === "missing-api-key") return t("ai.missingKey");
+    if (message === "insecure-endpoint") return t("ai.insecureEndpoint");
+    if (message === "cleartext-off") return t("ai.cleartextOff");
+    if (message === "invalid-endpoint") return t("ai.invalidEndpoint");
+    return message;
+  };
+
   const config: AiProviderConfig = { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() };
 
   const loadModels = async () => {
@@ -53,13 +62,7 @@ export function AiProviderCard({
       setStatus(t("ai.modelsLoaded", { count: list.length }));
       if (!model && list.length) setModel(list[0]);
     } catch (error) {
-      setStatus(
-        error instanceof Error && error.message === "missing-api-key"
-          ? t("ai.missingKey")
-          : error instanceof Error
-            ? error.message
-            : String(error),
-      );
+      setStatus(describeError(error));
     } finally {
       setBusy(null);
     }
@@ -85,13 +88,7 @@ export function AiProviderCard({
         setStatus(t("ai.connectedLowConfidence"));
       }
     } catch (error) {
-      setStatus(
-        error instanceof Error && error.message === "missing-api-key"
-          ? t("ai.missingKey")
-          : error instanceof Error
-            ? error.message
-            : String(error),
-      );
+      setStatus(describeError(error));
     } finally {
       setBusy(null);
       setTested(true);

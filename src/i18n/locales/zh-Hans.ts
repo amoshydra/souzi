@@ -679,5 +679,12 @@ export const zhHans = {
     missingKey: "本设备上没有找到你的 API 密钥，请在“设置”中重新保存。",
     hiddenSuggestions_one: "有 1 个相关词未在词典中找到，已隐藏。",
     hiddenSuggestions_other: "有 {{count}} 个相关词未在词典中找到，已隐藏。",
+    allowHttpTitle: "本地服务器",
+    allowHttpBody: "公共模型服务必须使用 HTTPS。只有在使用自己网络中的模型时才需要开启。",
+    allowHttpLabel: "允许本地服务器使用 HTTP",
+    allowHttpWarning: "密钥会以未加密方式发送到该服务器，请只在可信网络中使用。",
+    insecureEndpoint: "该地址只允许 HTTPS。请使用本地网络地址，或在“设置”中开启本地 HTTP。",
+    cleartextOff: "本地 HTTP 未开启。请在“设置”中开启“允许本地服务器使用 HTTP”，或改用 HTTPS。",
+    invalidEndpoint: "这个地址不是有效的网址。",
   },
 } satisfies DeepString<EnglishCatalog>;
