@@ -41,9 +41,10 @@ The key stays on the machine; the browser never sees it.
 - **Offline mode is a fallback, not a second product.** With the toggle on, the
   bundled dictionary is shown and labelled `offline copy`; missing words explain
   that generation is off.
-- **More examples.** One tap asks for three sentences of 12-20 words (16-30
-  characters for Chinese), longer than the existing ones, in new situations and
-  in the dominant sense. Additions persist with the cached entry.
+- **More examples, per sense.** Every sense has its own button. It asks for three
+  sentences of 12-20 words (16-30 characters for Chinese), longer than that
+  sense's existing ones and in new situations. Additions persist with the cached
+  entry and stay attached to the sense they were generated for.
 - **Provenance and cost are visible.** Model, core/extras timings, confidence,
   cache hits, and a regenerate action live in the footer.
 

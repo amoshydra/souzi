@@ -336,9 +336,17 @@ def main() -> int:
                 if parsed.path == "/api/core":
                     if record.get("core"):
                         entry = json.loads(json.dumps(record["core"]))
-                        extra = record.get("more") or []
-                        if extra and entry.get("senses"):
-                            entry["senses"][0].setdefault("examples", []).extend(extra)
+                        more = record.get("more") or {}
+                        if isinstance(more, list):
+                            more = {"0": more}
+                        for index, items in more.items():
+                            try:
+                                sense_index = int(index)
+                            except ValueError:
+                                continue
+                            senses = entry.get("senses") or []
+                            if 0 <= sense_index < len(senses):
+                                senses[sense_index].setdefault("examples", []).extend(items)
                         self.send_json(200, {"entry": entry, "meta": record.get("meta", {}), "cached": True})
                         return
                     entry, meta = call(CORE_ZH if direction == "zh" else CORE_EN, term)
@@ -386,9 +394,15 @@ def main() -> int:
                     content = payload2["choices"][0]["message"]["content"]
                     start, end = content.find("{"), content.rfind("}")
                     examples = json.loads(content[start : end + 1]).get("examples", [])
+                    sense_index = int(payload.get("senseIndex") or 0)
                     with DATA.lock:
                         record = DATA.cache.setdefault(key, {})
-                        record["more"] = (record.get("more") or []) + examples
+                        more = record.get("more") or {}
+                        if isinstance(more, list):
+                            more = {"0": more}
+                        bucket = more.setdefault(str(sense_index), [])
+                        bucket.extend(examples)
+                        record["more"] = more
                         DATA.save()
                     self.send_json(200, {"examples": examples})
                     return

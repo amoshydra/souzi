@@ -533,8 +533,9 @@ function onInput(event) {
     } catch {
       state.suggestions = [];
     }
-    if (state.query.trim() === query) {
-      document.getElementById("content").innerHTML = suggestionView();
+    const content = document.getElementById("content");
+    if (content && state.query.trim() === query) {
+      content.innerHTML = suggestionView();
       bindHomeActions();
     }
   }, 120);
@@ -695,7 +696,7 @@ function paint(entry, info, extrasState) {
   const dir = directionOf(entry.headword || "");
   const low = entry.confidence != null && entry.confidence < 0.4;
   const caveat = entry.caveat && (entry.caveat.zh || entry.caveat.en) ? entry.caveat : null;
-  const senses = (entry.senses || []).map((sense) => {
+  const senses = (entry.senses || []).map((sense, senseIndex) => {
     const examples = (sense.examples || []).length
       ? `<ul class="examples">${sense.examples.map((example) => {
           const primary = dir === "zh" ? example.zh : example.en;
@@ -711,6 +712,10 @@ function paint(entry, info, extrasState) {
         ${sense.en ? `<span class="en" lang="en">${esc(sense.en)}</span>` : ""}
       </div>
       ${examples}
+      ${entry.offline ? "" : `<div class="more-row">
+        <button class="ghost more-sense" data-sense="${senseIndex}">More examples</button>
+        <small>3 longer sentences for this sense</small>
+      </div>`}
     </section>`;
   }).join("");
 
@@ -758,10 +763,6 @@ function paint(entry, info, extrasState) {
         ${caveat ? `<div class="caveat ${low ? "" : "note"}"><p lang="zh-Hans">${esc(caveat.zh)}</p><p lang="en">${esc(caveat.en)}</p></div>` : ""}
       </div>
       ${senses}
-      ${entry.offline ? "" : `<div class="more-row">
-        <button class="ghost" id="more">More examples</button>
-        <small>3 longer sentences, different situations</small>
-      </div>`}
       <div id="extras">${extrasState === "extras" ? extrasSkeleton : ""}</div>
       ${reused}
       <div class="meta" id="meta">
@@ -784,7 +785,9 @@ function paint(entry, info, extrasState) {
     renderEntry(entry.headword);
   });
   document.getElementById("again").addEventListener("click", () => renderEntry(entry.headword));
-  document.getElementById("more")?.addEventListener("click", () => void moreExamples());
+  document.querySelectorAll(".more-sense").forEach((button) => {
+    button.addEventListener("click", () => void moreExamples(Number(button.dataset.sense)));
+  });
   bindWordLinks();
 }
 
@@ -809,21 +812,22 @@ function bindWordLinks() {
   });
 }
 
-async function moreExamples() {
+async function moreExamples(senseIndex = 0) {
   if (!current) return;
-  const button = document.getElementById("more");
+  const button = document.querySelector(`.more-sense[data-sense="${senseIndex}"]`);
   if (button) { button.disabled = true; button.textContent = "Writing more…"; }
   const { entry, dir } = current;
-  const existing = entry.senses.flatMap((sense) =>
-    sense.examples.map((example) => (dir === "zh" ? example.zh : example.en)));
+  const sense = entry.senses[senseIndex];
+  if (!sense) return;
+  const existing = sense.examples.map((example) => (dir === "zh" ? example.zh : example.en));
   try {
     const response = await fetch("/api/more", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ term: entry.headword, direction: dir, existing, sense: entry.senses[0] })
+      body: JSON.stringify({ term: entry.headword, direction: dir, existing, sense, senseIndex })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || response.status);
-    entry.senses[0].examples = [...entry.senses[0].examples, ...data.examples];
+    sense.examples = [...sense.examples, ...data.examples];
     const savedExtras = current.extras;
     const savedMs = current.extrasMs;
     const savedState = current.extrasState;
