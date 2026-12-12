@@ -1,3 +1,5 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+
 /**
  * AI provider: settings, model listing, two-phase entry generation, validation.
  *
@@ -426,6 +428,75 @@ function partialSenses(text: string): AiSense[] {
   return out;
 }
 
+type LlmStreamPlugin = {
+  stream(options: {
+    id: string;
+    url: string;
+    headers: Record<string, string>;
+    body: string;
+  }): Promise<{ text: string }>;
+  cancel(options: { id: string }): Promise<void>;
+  addListener(
+    eventName: "delta" | "done" | "error",
+    listener: (event: { text?: string; message?: string }) => void,
+  ): Promise<PluginListenerHandle>;
+};
+
+const LlmStream = registerPlugin<LlmStreamPlugin>("LlmStream");
+
+async function requestJsonStreamNative(
+  config: AiProviderConfig,
+  system: string,
+  prompt: string,
+  onText?: (text: string) => void,
+): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
+  const id = randomId();
+  const started = Date.now();
+  const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
+  const body = JSON.stringify({
+    model: config.model,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: prompt },
+    ],
+    temperature: 0.4,
+    max_tokens: 600,
+    stream: true,
+    response_format: { type: "json_object" },
+    reasoning_effort: "off",
+  });
+  let accumulated = "";
+  const handles: PluginListenerHandle[] = [];
+  try {
+    await Promise.all([
+      LlmStream.addListener("delta", (event: { text?: string }) => {
+        if (event.text) {
+          accumulated = event.text;
+          onText?.(accumulated);
+        }
+      }).then((handle) => handles.push(handle)),
+      LlmStream.addListener("done", (event: { text?: string }) => {
+        if (event.text) accumulated = event.text;
+      }).then((handle) => handles.push(handle)),
+      LlmStream.addListener("error", () => {
+        // rejection comes from the stream() promise
+      }).then((handle) => handles.push(handle)),
+    ]);
+    await LlmStream.stream({
+      id,
+      url,
+      headers: requestHeaders(config),
+      body,
+    });
+    return {
+      value: extractJson(accumulated) as Record<string, unknown>,
+      meta: { ms: Date.now() - started, model: config.model, variant: "stream-native" },
+    };
+  } finally {
+    for (const handle of handles) void handle.remove();
+  }
+}
+
 async function requestJsonStream(
   config: AiProviderConfig,
   system: string,
@@ -434,6 +505,10 @@ async function requestJsonStream(
   maxTokens: number,
   onText?: (text: string) => void,
 ): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
+  if (Capacitor.isNativePlatform()) {
+    const native = await requestJsonStreamNative(config, system, prompt, onText);
+    return native;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   const started = Date.now();
