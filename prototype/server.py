@@ -262,18 +262,20 @@ class Data:
 
 
 MORE_EN = """You extend an existing English-Chinese learner entry.
-Given a term and its existing examples, write NEW examples, 10 to 18 words long,
-in different everyday situations, without repeating the existing sentences.
+Given a term, the sense to illustrate, and its existing examples, write NEW
+examples in different everyday situations, without repeating existing sentences.
 Return one JSON object: {"examples":[{"en":"sentence","zh":"translation"}]}
-Rules: 3 examples; the term appears in every sentence; Chinese is fully Chinese
-(quoted English allowed)."""
+Rules: 3 examples; each is 12 to 20 words long and longer than every existing
+example; the term appears in each sentence and is used in the given sense;
+Chinese is fully Chinese (quoted English allowed)."""
 
 MORE_ZH = """You extend an existing Chinese-English learner entry.
-Given a Chinese term and its existing examples, write NEW examples, 12 to 24
-characters long, in different everyday situations, without repeating existing
-sentences. Return one JSON object:
-{"examples":[{"zh":"中文例句","en":"English translation"}]}
-Rules: 3 examples; the term appears in every sentence; translations natural."""
+Given a Chinese term, the sense to illustrate, and its existing examples, write
+NEW examples in different everyday situations, without repeating existing ones.
+Return one JSON object: {"examples":[{"zh":"中文例句","en":"English translation"}]}
+Rules: 3 examples; each is 16 to 30 characters long and longer than every
+existing example; the term appears in each sentence and is used in the given
+sense; English translations natural."""
 
 DATA = Data()
 
@@ -333,7 +335,11 @@ def main() -> int:
             try:
                 if parsed.path == "/api/core":
                     if record.get("core"):
-                        self.send_json(200, {"entry": record["core"], "meta": record.get("meta", {}), "cached": True})
+                        entry = json.loads(json.dumps(record["core"]))
+                        extra = record.get("more") or []
+                        if extra and entry.get("senses"):
+                            entry["senses"][0].setdefault("examples", []).extend(extra)
+                        self.send_json(200, {"entry": entry, "meta": record.get("meta", {}), "cached": True})
                         return
                     entry, meta = call(CORE_ZH if direction == "zh" else CORE_EN, term)
                     with DATA.lock:
@@ -345,8 +351,11 @@ def main() -> int:
                 if parsed.path == "/api/more":
                     existing = [str(item) for item in payload.get("existing", []) if item]
                     system = MORE_ZH if direction == "zh" else MORE_EN
+                    sense = payload.get("sense") or {}
                     prompt = (
-                        f"Term: {term}\nExisting examples:\n"
+                        f"Term: {term}\n"
+                        f"Sense: {sense.get('zh', '')} ({sense.get('en', '')})\n"
+                        "Existing examples:\n"
                         + "\n".join(f"- {item}" for item in existing[:8])
                     )
                     key2 = os.environ["LLM_API_KEY"]
@@ -377,6 +386,10 @@ def main() -> int:
                     content = payload2["choices"][0]["message"]["content"]
                     start, end = content.find("{"), content.rfind("}")
                     examples = json.loads(content[start : end + 1]).get("examples", [])
+                    with DATA.lock:
+                        record = DATA.cache.setdefault(key, {})
+                        record["more"] = (record.get("more") or []) + examples
+                        DATA.save()
                     self.send_json(200, {"examples": examples})
                     return
                 if parsed.path == "/api/extras":

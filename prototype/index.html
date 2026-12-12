@@ -373,8 +373,7 @@ async function renderEntry(term) {
     const core = await coreResponse.json();
     if (!coreResponse.ok) throw new Error(core.error || coreResponse.status);
     const coreMs = Math.round(performance.now() - started);
-    paint(core.entry, { ms: coreMs, meta: core.meta, reused: core.reused || [], cached: core.cached }, core.cached ? null : "extras");
-    if (core.cached) return;
+    paint(core.entry, { ms: coreMs, meta: core.meta, reused: core.reused || [], cached: core.cached }, "extras");
 
     const extrasStart = performance.now();
     const extrasResponse = await fetch("/api/extras", {
@@ -492,14 +491,18 @@ async function moreExamples() {
   try {
     const response = await fetch("/api/more", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ term: entry.headword, direction: dir, existing })
+      body: JSON.stringify({ term: entry.headword, direction: dir, existing, sense: entry.senses[0] })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || response.status);
     if (!entry.senses.length) return;
     entry.senses[0].examples = [...entry.senses[0].examples, ...data.examples];
-    paint(entry, current.info, current.extras ? null : current.extrasState);
-    if (current.extras) applyExtras(current.extras, current.extrasMs, entry.headword, dir);
+    const savedExtras = current.extras;
+    const savedMs = current.extrasMs;
+    const savedState = current.extrasState;
+    const savedInfo = current.info;
+    paint(entry, savedInfo, savedExtras ? null : savedState);
+    if (savedExtras) applyExtras(savedExtras, savedMs, entry.headword, dir);
   } catch (error) {
     if (button) { button.disabled = false; button.textContent = "More examples"; }
     alert(error.message);
