@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Monitor, Moon, Sun } from "lucide-react";
 import type { Theme } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { AiInsightsCard } from "./AiInsightsCard";
+import { AiProviderCard } from "./AiProviderCard";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 export function SettingsView({
@@ -118,6 +120,10 @@ export function SettingsView({
         </button>
       </section>
 
-    </div>
+      <AiProviderCard />
+
+      <AiInsightsCard />
+
+</div>
   );
 }

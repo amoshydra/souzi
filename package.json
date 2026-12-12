@@ -1,10 +1,10 @@
 {
   "name": "souzi",
   "private": true,
-  "version": "0.1.8",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Souzi — an offline-first English–Chinese dictionary app.",
+  "description": "Souzi \u2014 an offline-first English\u2013Chinese dictionary app.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -24,6 +24,8 @@
     "@capacitor/android": "9.2.0",
     "@capacitor/app": "9.0.2",
     "@capacitor/core": "9.2.0",
+    "@capacitor/preferences": "^9.0.2",
+    "capacitor-secure-storage-plugin": "^0.15.0",
     "fflate": "^0.8.4",
     "i18next": "^27.2.12",
     "idb": "^8.0.4",

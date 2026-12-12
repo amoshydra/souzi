@@ -693,6 +693,7 @@ export default function App() {
               onOpenEnglish={openEnglish}
               onOpenSimp={openSimp}
               onAbout={() => navigate({ name: "about" })}
+              onOpenSettings={() => navigate({ name: "settings" })}
               onToast={showToast}
               homePrompt={
                 !packPromptDismissed && packPolicy.pending.length > 0 ? (

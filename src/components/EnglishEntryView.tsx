@@ -40,6 +40,7 @@ import { translateError } from "../i18n/errors";
 import { ExampleAttribution } from "./ExampleAttribution";
 import { EnglishSensePanel } from "./EnglishSensePanel";
 import { LevelLine } from "./LevelLine";
+import { AiEnrichment } from "./AiEnrichment";
 
 type RelatedSource = { source: string; license: string } | null;
 
@@ -380,6 +381,8 @@ export function EnglishEntryView({
           <ExampleAttribution examples={examples} />
         </section>
       )}
+
+      <AiEnrichment word={entry.word} />
 
       {relatedGroups.length > 0 && (
         <section

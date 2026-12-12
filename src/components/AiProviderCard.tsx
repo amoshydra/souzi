@@ -1,0 +1,212 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AI_PROVIDER_PRESETS,
+  fetchAiModels,
+  hydrateAiProvider,
+  loadAiProvider,
+  saveAiProvider,
+  testAiProvider,
+  type AiProviderConfig,
+  type AiValidation,
+} from "../lib/ai-provider";
+
+export function AiProviderCard({
+  compact = false,
+  onSaved,
+}: {
+  compact?: boolean;
+  onSaved?: () => void;
+}) {
+  const { t } = useTranslation();
+  const saved = loadAiProvider();
+  const [baseUrl, setBaseUrl] = useState(
+    saved?.baseUrl ?? AI_PROVIDER_PRESETS[0].baseUrl,
+  );
+  const [apiKey, setApiKey] = useState(saved?.apiKey ?? "");
+  const [model, setModel] = useState(saved?.model ?? "");
+  const [models, setModels] = useState<string[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"models" | "test" | null>(null);
+  const [validation, setValidation] = useState<AiValidation | null>(null);
+  const [tested, setTested] = useState(false);
+
+  useEffect(() => {
+    void hydrateAiProvider().then(() => {
+      const current = loadAiProvider();
+      if (current) {
+        setBaseUrl(current.baseUrl);
+        setModel(current.model);
+        setApiKey(current.apiKey);
+      }
+    });
+  }, []);
+
+  const config: AiProviderConfig = { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() };
+
+  const loadModels = async () => {
+    setBusy("models");
+    setStatus(null);
+    try {
+      const list = await fetchAiModels(config);
+      setModels(list);
+      setStatus(t("ai.modelsLoaded", { count: list.length }));
+      if (!model && list.length) setModel(list[0]);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const test = async () => {
+    setBusy("test");
+    setStatus(t("ai.testing"));
+    setValidation(null);
+    try {
+      const { core, validation: result } = await testAiProvider(config);
+      setValidation(result);
+      setStatus(
+        result.pass
+          ? t("ai.connected")
+          : t("ai.invalid", { count: result.errorCount }),
+      );
+      if (result.pass && core.entry.confidence < 0.4) {
+        setStatus(t("ai.connectedLowConfidence"));
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+      setTested(true);
+    }
+  };
+
+  const save = () => {
+    void saveAiProvider(config).then(() => {
+      setStatus(t("ai.saved"));
+      onSaved?.();
+    });
+  };
+
+  return (
+    <section className="settings-card ai-card">
+      <div className="settings-card-head">
+        <div>
+          <h2>{t("ai.title")}</h2>
+          <p>{t("ai.body")}</p>
+        </div>
+      </div>
+
+      {!compact && (
+        <label className="ai-field">
+          <span>{t("ai.provider")}</span>
+          <select
+            value={AI_PROVIDER_PRESETS.some((p) => p.baseUrl === baseUrl) ? baseUrl : ""}
+            onChange={(event) => setBaseUrl(event.target.value)}
+          >
+            {AI_PROVIDER_PRESETS.map((preset) => (
+              <option key={preset.name} value={preset.baseUrl}>
+                {preset.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <label className="ai-field">
+        <span>{t("ai.baseUrl")}</span>
+        <input
+          type="url"
+          value={baseUrl}
+          onChange={(event) => setBaseUrl(event.target.value)}
+          placeholder="https://api.example.com/v1"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+
+      <label className="ai-field">
+        <span>{t("ai.apiKey")}</span>
+        <input
+          type="password"
+          value={apiKey}
+          onChange={(event) => setApiKey(event.target.value)}
+          placeholder="sk-…"
+          autoComplete="off"
+        />
+      </label>
+
+      <label className="ai-field">
+        <span>{t("ai.model")}</span>
+        <div className="ai-model-row">
+          <input
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            list="ai-models"
+            placeholder={t("ai.modelPlaceholder")}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <datalist id="ai-models">
+            {models.map((id) => (
+              <option key={id} value={id} />
+            ))}
+          </datalist>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={() => void loadModels()}
+            disabled={busy !== null || !baseUrl || !apiKey}
+          >
+            {busy === "models" ? t("ai.loading") : t("ai.loadModels")}
+          </button>
+        </div>
+      </label>
+
+      <div className="ai-actions">
+        <button
+          type="button"
+          className="button button-primary button-small"
+          onClick={() => void test()}
+          disabled={busy !== null || !baseUrl || !model || !apiKey}
+        >
+          {busy === "test" ? t("ai.testing") : t("ai.test")}
+        </button>
+        <button
+          type="button"
+          className="button button-secondary button-small"
+          onClick={save}
+          disabled={!baseUrl || !model}
+        >
+          {t("ai.save")}
+        </button>
+      </div>
+
+      {status && (
+        <p className="ai-status" role="status">
+          {status}
+        </p>
+      )}
+
+      {validation && (
+        <ul className="ai-checks">
+          {validation.issues.map((issue) => (
+            <li
+              key={issue.code + issue.detail}
+              className={
+                issue.ok ? "ai-check-ok" : issue.severity === "warning" ? "ai-check-warn" : "ai-check-fail"
+              }
+            >
+              {issue.ok ? "✓" : issue.severity === "warning" ? "⚠" : "✕"} {issue.detail}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {tested && !validation && (
+        <p className="settings-hint">{t("ai.keyStored")}</p>
+      )}
+    </section>
+  );
+}
