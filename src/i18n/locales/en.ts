@@ -287,6 +287,7 @@ export const en = {
     chineseWords: "Chinese words",
     englishWords: "English words",
     remove: "Remove",
+    lookupWords: "Online words",
   },
 
   settings: {
@@ -700,6 +701,8 @@ export const en = {
     searchOffline: "Search the offline dictionary",
     offline: "Offline",
     wordsInExample: "Words in this sentence",
+    dictionaryEntry: "Dictionary entry",
+    online: "Online",
   },
 } as const;
 

@@ -17,6 +17,7 @@ import type {
 import {
   getEnglishEntriesByIds,
   getEntriesByIds,
+  listAiHistory,
   listEnglishHistory,
   listHistory,
   removeEnglishHistory,
@@ -105,6 +106,9 @@ export function SearchPage({
   const [searching, setSearching] = useState(false);
   const [showSearchSpinner, setShowSearchSpinner] = useState(false);
   const [history, setHistory] = useState<RecentItem[]>([]);
+  const [aiRecent, setAiRecent] = useState<
+    { term: string; direction: "en" | "zh"; headword: string }[]
+  >([]);
   const [examples, setExamples] = useState<string[]>([]);
   const [aiProvider, setAiProvider] = useState<AiProviderConfig | null>(() => loadAiProvider());
 
@@ -171,8 +175,10 @@ export function SearchPage({
 
   useEffect(() => {
     let active = true;
-    Promise.all([listHistory(), listEnglishHistory()]).then(([zh, en]) => {
+    Promise.all([listHistory(), listEnglishHistory(), listAiHistory()]).then(
+      ([zh, en, ai]) => {
       if (!active) return;
+      setAiRecent(ai.slice(0, 5));
       const items: RecentItem[] = [
         ...zh.map((data) => ({ kind: "zh" as const, data })),
         ...en.map((data) => ({ kind: "en" as const, data })),
@@ -416,6 +422,7 @@ export function SearchPage({
             <EnglishResultCard
               key={`en-${hit.entry.id}`}
               entry={hit.entry}
+              online={Boolean(aiProvider)}
               onOpen={(id) =>
                 aiProvider
                   ? onOpenLookup?.(hit.entry.word)
@@ -439,6 +446,7 @@ export function SearchPage({
             <ResultCard
               key={`zh-${hit.entry.id}`}
               entry={hit.entry}
+              online={Boolean(aiProvider)}
               onOpen={(id) =>
                 aiProvider
                   ? onOpenLookup?.(hit.entry.simp)
@@ -734,6 +742,39 @@ export function SearchPage({
                       })}
                     >
                       <X size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {aiRecent.length > 0 && (
+            <section className="home-section">
+              <div className="section-head">
+                <div>
+                  <h2 className="section-title">{t("ai.online")}</h2>
+                </div>
+              </div>
+              <div className="history-list">
+                {aiRecent.map((item) => (
+                  <div className="history-item" key={item.term}>
+                    <button
+                      type="button"
+                      className="history-main"
+                      onClick={() => onOpenLookup?.(item.term)}
+                    >
+                      <span
+                        className="en-word history-en-word"
+                        lang={item.direction === "zh" ? "zh-Hans" : "en"}
+                      >
+                        {item.headword}
+                      </span>
+                      <span className="history-copy">
+                        <span className="history-gloss">
+                          {item.direction === "zh" ? "中文" : "English"}
+                        </span>
+                      </span>
                     </button>
                   </div>
                 ))}

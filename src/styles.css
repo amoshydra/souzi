@@ -5157,3 +5157,14 @@ html:lang(zh) .en-match-kind {
 .form-chip-button {
   min-height: 28px;
 }
+
+.result-online {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--jade-2);
+  border-radius: 999px;
+  color: var(--jade-2);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

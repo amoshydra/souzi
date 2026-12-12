@@ -41,6 +41,11 @@ import { PendingPacksCard } from "./components/PendingPacksCard";
 import { SearchPage } from "./components/SearchPage";
 import { applyUiScale } from "./lib/ui-scale";
 import { loadAiProvider } from "./lib/ai-provider";
+import {
+  listAiFavorites,
+  removeAiFavorite,
+  type AiSavedTerm,
+} from "./lib/db";
 import { lemmaCandidates } from "./lib/lemma";
 import { InstallView } from "./components/InstallView";
 import { SetupView } from "./components/SetupView";
@@ -163,6 +168,7 @@ export default function App() {
   const [englishFavorites, setEnglishFavorites] = useState<EnglishSavedWord[]>(
     [],
   );
+  const [aiFavorites, setAiFavorites] = useState<AiSavedTerm[]>([]);
   const [fullEnglishMeta, setFullEnglishMeta] =
     useState<FullEnglishMeta | null>(null);
   const [setupMode, setSetupMode] = useState(false);
@@ -220,6 +226,10 @@ export default function App() {
 
   const refreshEnglishFavorites = useCallback(async () => {
     setEnglishFavorites(await listEnglishFavorites());
+  }, []);
+
+  const refreshAiFavorites = useCallback(async () => {
+    setAiFavorites(await listAiFavorites());
   }, []);
 
   const reloadDictionary = useCallback(async () => {
@@ -340,6 +350,7 @@ export default function App() {
         currentEnglish,
         currentFavorites,
         currentEnglishFavorites,
+        currentAiFavorites,
         currentFullEnglish,
       ] = await Promise.all([
         getDictionaryMeta(),
@@ -347,10 +358,12 @@ export default function App() {
         loadEnglishCore(),
         listFavorites(),
         listEnglishFavorites(),
+        listAiFavorites(),
         getFullEnglishStatus(),
       ]);
       if (!active) return;
       setFullEnglishMeta(currentFullEnglish);
+      setAiFavorites(currentAiFavorites);
 
       const setupChoice = getSetupChoice();
       const chineseIsReady =
@@ -582,7 +595,7 @@ export default function App() {
     }
   }, [packPolicy, examplePack, relatedPack]);
 
-  const savedCount = favorites.length + englishFavorites.length;
+  const savedCount = favorites.length + englishFavorites.length + aiFavorites.length;
   const isNavActive = (name: Tab) => activeTab === name;
 
   if (!ready) {
@@ -756,7 +769,11 @@ export default function App() {
               onSavedChange={() => {
                 void refreshFavorites();
                 void refreshEnglishFavorites();
+                void refreshAiFavorites();
               }}
+              onOpenLocal={(kind, id) =>
+                navigate({ name: "entry", kind, id })
+              }
               onToast={showToast}
             />
           ) : route.name === "entry" ? (
@@ -789,6 +806,13 @@ export default function App() {
             <SavedView
               favorites={favorites}
               englishFavorites={englishFavorites}
+              lookupFavorites={aiFavorites}
+              onOpenLookup={(term) => navigate({ name: "lookup", term })}
+              onRemoveLookup={async (term) => {
+                await removeAiFavorite(term);
+                await refreshAiFavorites();
+                showToast(t("toast.removedSaved"));
+              }}
               onOpenSimp={(simp) => {
                 if (loadAiProvider()) {
                   navigate({ name: "lookup", term: simp });

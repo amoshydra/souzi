@@ -18,12 +18,15 @@ import {
   reportEntry,
 } from "../lib/ai-entry-service";
 import {
+  addAiHistory,
   addEnglishHistory,
   addHistory,
   getDB,
   getEnglishEntryByWord,
   getEntryBySimp,
+  isAiFavorite,
   isFavorite,
+  toggleAiFavorite,
   toggleEnglishFavorite,
   toggleFavorite,
   type ReusedExample,
@@ -66,6 +69,7 @@ export function LookupView({
   onOpenSettings,
   onSearchOffline,
   onSavedChange,
+  onOpenLocal,
   onToast,
 }: {
   term: string;
@@ -74,6 +78,7 @@ export function LookupView({
   onOpenSettings: () => void;
   onSearchOffline: (term: string) => void;
   onSavedChange?: () => void;
+  onOpenLocal?: (kind: "en" | "zh", id: number) => void;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -93,6 +98,7 @@ export function LookupView({
   const [saved, setSaved] = useState(false);
   const [canSave, setCanSave] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [localEntry, setLocalEntry] = useState<{ kind: "en" | "zh"; id: number } | null>(null);
   const [related, setRelated] = useState<RelatedWordGroups | null>(null);
 
   useEffect(() => {
@@ -160,17 +166,28 @@ export function LookupView({
   useEffect(() => {
     let active = true;
     const check = async () => {
+      setCanSave(true);
       if (isHan(term)) {
         const local = await getEntryBySimp(term);
-        if (!active || !local) return;
-        setCanSave(true);
-        setSaved(await isFavorite(local.simp));
+        if (!active) return;
+        if (local) {
+          setLocalEntry({ kind: "zh", id: local.id });
+          setSaved(await isFavorite(local.simp));
+        } else {
+          setLocalEntry(null);
+          setSaved(await isAiFavorite(term.trim().toLowerCase()));
+        }
       } else {
         const local = await getEnglishEntryByWord(term);
-        if (!active || !local) return;
-        setCanSave(true);
-        const db = await getDB();
-        setSaved(Boolean(await db.get("englishFavorites", local.word.toLowerCase())));
+        if (!active) return;
+        if (local) {
+          setLocalEntry({ kind: "en", id: local.id });
+          const db = await getDB();
+          setSaved(Boolean(await db.get("englishFavorites", local.word.toLowerCase())));
+        } else {
+          setLocalEntry(null);
+          setSaved(await isAiFavorite(term.trim().toLowerCase()));
+        }
       }
     };
     void check();
@@ -199,9 +216,11 @@ export function LookupView({
       if (isHan(term)) {
         const local = await getEntryBySimp(term);
         if (local) await addHistory(local);
+        else await addAiHistory(term.trim().toLowerCase(), "zh", term);
       } else {
         const local = await getEnglishEntryByWord(term);
         if (local) await addEnglishHistory(local);
+        else await addAiHistory(term.trim().toLowerCase(), "en", term);
       }
     };
     void remember();
@@ -210,15 +229,17 @@ export function LookupView({
   const toggleSave = async () => {
     if (isHan(term)) {
       const local = await getEntryBySimp(term);
-      if (!local) return onToast(t("toast.wordNotFound"), "error");
-      const next = await toggleFavorite(local);
+      const next = local
+        ? await toggleFavorite(local)
+        : await toggleAiFavorite(term.trim().toLowerCase(), "zh", entry?.headword ?? term);
       setSaved(next);
       onToast(next ? t("entry.saved") : t("entry.save"));
       onSavedChange?.();
     } else {
       const local = await getEnglishEntryByWord(term);
-      if (!local) return onToast(t("toast.wordNotFound"), "error");
-      const next = await toggleEnglishFavorite(local);
+      const next = local
+        ? await toggleEnglishFavorite(local)
+        : await toggleAiFavorite(term.trim().toLowerCase(), "en", entry?.headword ?? term);
       setSaved(next);
       onToast(next ? t("entry.saved") : t("entry.save"));
       onSavedChange?.();
@@ -418,6 +439,15 @@ export function LookupView({
               <Copy size={18} aria-hidden="true" />
               <span>{t("entry.copy")}</span>
             </button>
+            {localEntry && onOpenLocal && (
+              <button
+                type="button"
+                className="button button-secondary entry-action"
+                onClick={() => onOpenLocal(localEntry.kind, localEntry.id)}
+              >
+                <span>{t("ai.dictionaryEntry")}</span>
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -531,12 +561,10 @@ export function LookupView({
                           ? renderEnglish(secondary)
                           : secondary}
                       </p>
-                      {primaryLang === "en" && (
-                        <ExampleWords
-                          text={entryLatin ? primary : secondary}
-                          onOpenLookup={onOpenLookup}
-                        />
-                      )}
+                      <ExampleWords
+                        text={entryLatin ? primary : secondary}
+                        onOpenLookup={onOpenLookup}
+                      />
                     </li>
                   );
                 })}
@@ -772,6 +800,20 @@ function WordList({
 function contentWords(text: string): string[] {
   const seen = new Set<string>();
   const words: string[] = [];
+  if (/[\u3400-\u9fff]/.test(text)) {
+    try {
+      const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
+      for (const part of segmenter.segment(text)) {
+        const word = part.segment.trim();
+        if (!part.isWordLike || !/[\u3400-\u9fff]/.test(word) || seen.has(word)) continue;
+        seen.add(word);
+        words.push(word);
+      }
+      return words;
+    } catch {
+      return [];
+    }
+  }
   for (const raw of text.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []) {
     const word = raw.replace(/'s$/, "");
     if (STOPWORDS.has(word) || seen.has(word)) continue;

@@ -1,19 +1,26 @@
 import { useTranslation } from "react-i18next";
 import { Star, Trash2 } from "lucide-react";
 import type { EnglishSavedWord, UserWord } from "../types";
+import type { AiSavedTerm } from "../lib/db";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 export function SavedView({
   favorites,
   englishFavorites,
+  lookupFavorites = [],
   onOpenSimp,
   onOpenEnglish,
+  onOpenLookup,
   onRemove,
   onRemoveEnglish,
+  onRemoveLookup,
   onBrowse,
 }: {
   favorites: UserWord[];
   englishFavorites: EnglishSavedWord[];
+  lookupFavorites?: AiSavedTerm[];
+  onOpenLookup?: (term: string) => void;
+  onRemoveLookup?: (term: string) => void;
   onOpenSimp: (simp: string) => void;
   onOpenEnglish: (id: number, word: string) => void;
   onRemove: (simp: string) => void;
@@ -22,7 +29,8 @@ export function SavedView({
 }) {
   const { t } = useTranslation();
   useDocumentTitle(t("saved.title"));
-  const total = favorites.length + englishFavorites.length;
+  const total =
+    favorites.length + englishFavorites.length + lookupFavorites.length;
 
   return (
     <div className="page saved-page">
@@ -89,6 +97,43 @@ export function SavedView({
                     >
                       <Trash2 size={17} aria-hidden="true" />
                       {t("saved.remove")}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {lookupFavorites.length > 0 && (
+            <section
+              className="saved-group"
+              aria-labelledby="saved-lookup-heading"
+            >
+              <h2 className="result-group-head" id="saved-lookup-heading">
+                <span>{t("saved.lookupWords")}</span>
+                <span>{lookupFavorites.length}</span>
+              </h2>
+              <div className="saved-list">
+                {lookupFavorites.map((item) => (
+                  <article className="saved-item" key={item.term}>
+                    <button
+                      type="button"
+                      className="saved-main"
+                      onClick={() => onOpenLookup?.(item.term)}
+                    >
+                      <span className="saved-head">
+                        <span className="en-word saved-en-word" lang={item.direction === "zh" ? "zh-Hans" : "en"}>
+                          {item.headword}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="saved-remove"
+                      aria-label={t("saved.remove")}
+                      onClick={() => onRemoveLookup?.(item.term)}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </article>
                 ))}
