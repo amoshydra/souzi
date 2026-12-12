@@ -7,7 +7,9 @@
 import {
   flattenExamples,
   normalizeAiTerm,
+  requestMoreExamples,
   type AiDirection,
+  type AiExample,
   requestAiCore,
   requestAiExtras,
   type AiEntry,
@@ -160,4 +162,37 @@ export function reportsToJsonl(
   return `${reports
     .map((report) => JSON.stringify(report))
     .join("\n")}\n`;
+}
+
+export async function addMoreExamples(
+  config: AiProviderConfig,
+  term: string,
+  direction: AiDirection,
+  senseIndex: number,
+): Promise<AiExample[]> {
+  const key = cacheKey(term, direction);
+  const record = await getAiEntry(key);
+  const entry = record?.entry as AiEntry | undefined;
+  const sense = entry?.senses?.[senseIndex];
+  if (!entry || !sense) return [];
+  const existing = (sense.examples ?? []).map((example) =>
+    direction === "zh" ? example.zh : example.en,
+  );
+  const { examples } = await requestMoreExamples(
+    config,
+    term,
+    direction,
+    sense,
+    existing,
+  );
+  if (!examples.length) return [];
+  sense.examples = [...(sense.examples ?? []), ...examples];
+  await putAiEntry({
+    term: key,
+    entry,
+    meta: record?.meta,
+    savedAt: Date.now(),
+  });
+  await indexGeneratedExamples(key, examples);
+  return examples;
 }

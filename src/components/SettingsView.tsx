@@ -1,7 +1,15 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Monitor, Moon, Sun } from "lucide-react";
 import type { Theme } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import {
+  loadUiScale,
+  saveUiScale,
+  UI_SCALE_MAX,
+  UI_SCALE_MIN,
+  UI_SCALE_STEP,
+} from "../lib/ui-scale";
 import { AiInsightsCard } from "./AiInsightsCard";
 import { AiProviderCard } from "./AiProviderCard";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -21,6 +29,7 @@ export function SettingsView({
 }) {
   const { t } = useTranslation();
   useDocumentTitle(t("settings.title"));
+  const [scale, setScale] = useState(() => loadUiScale());
 
   return (
     <div className="page settings-page">
@@ -49,6 +58,31 @@ export function SettingsView({
         >
           {t("settings.open")}
         </button>
+      </section>
+
+      <section className="settings-card">
+        <div className="settings-card-head">
+          <div>
+            <h2>{t("settings.textSizeTitle")}</h2>
+            <p>{t("settings.textSizeBody")}</p>
+          </div>
+        </div>
+        <div className="text-size-row">
+          <input
+            type="range"
+            min={UI_SCALE_MIN}
+            max={UI_SCALE_MAX}
+            step={UI_SCALE_STEP}
+            value={scale}
+            aria-label={t("settings.textSizeTitle")}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              setScale(value);
+              saveUiScale(value);
+            }}
+          />
+          <output>{scale}%</output>
+        </div>
       </section>
 
       <section className="settings-card">

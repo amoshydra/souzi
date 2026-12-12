@@ -3,6 +3,7 @@ export type EntryKind = "zh" | "en";
 export type Route =
   | { name: "search" }
   | { name: "entry"; kind: EntryKind; id: number }
+  | { name: "lookup"; term: string }
   | { name: "saved" }
   | { name: "settings" }
   | { name: "about" }
@@ -34,6 +35,13 @@ export function parseHash(): Route {
       return { name: "entry", kind: name === "en" ? "en" : "zh", id };
     }
   }
+  if (name === "lookup" && value) {
+    try {
+      return { name: "lookup", term: decodeURIComponent(value) };
+    } catch {
+      return { name: "search" };
+    }
+  }
   if (name === "saved") return { name: "saved" };
   if (name === "settings") return { name: "settings" };
   if (name === "about") return { name: "about" };
@@ -47,6 +55,8 @@ export function routeToHash(route: Route): string {
   switch (route.name) {
     case "entry":
       return `#/${route.kind}/${route.id}`;
+    case "lookup":
+      return `#/lookup/${encodeURIComponent(route.term)}`;
     case "saved":
       return "#/saved";
     case "settings":
@@ -65,6 +75,7 @@ export function routeToHash(route: Route): string {
 }
 
 export function routeKey(route: Route): string {
+  if (route.name === "lookup") return `lookup/${route.term}`;
   return route.name === "entry"
     ? `entry/${route.kind}/${route.id}`
     : route.name;
@@ -110,7 +121,7 @@ function stackForRoute(route: Route, tab: Tab): Route[] {
       route,
     ];
   }
-  if (route.name === "entry" || route.name === "about") {
+  if (route.name === "entry" || route.name === "lookup" || route.name === "about") {
     return [TAB_ROOTS[tab], route];
   }
   return [route];
