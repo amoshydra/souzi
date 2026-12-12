@@ -80,6 +80,7 @@ export type AiEntryResult = {
 };
 
 const STORAGE_KEY = "souzi-ai-provider";
+const CLEARTEXT_KEY = "souzi-allow-cleartext";
 const HAN = /[\u3400-\u9fff]/;
 const LATIN = /[A-Za-z]/;
 const QUOTED = /[“"「『][^”"」』]*[”"」』]/;
@@ -205,6 +206,65 @@ const ATTEMPTS: Attempt[] = [
 let cachedConfig: AiProviderConfig | null | undefined;
 let hydrating: Promise<void> | null = null;
 
+export function loadAllowCleartext(): boolean {
+  try {
+    return localStorage.getItem(CLEARTEXT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveAllowCleartext(value: boolean): void {
+  try {
+    localStorage.setItem(CLEARTEXT_KEY, value ? "1" : "0");
+  } catch {
+    // storage unavailable
+  }
+}
+
+export function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host.endsWith(".local")
+  ) {
+    return true;
+  }
+  const match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!match) return false;
+  const [first, second] = [Number(match[1]), Number(match[2])];
+  return (
+    first === 10 ||
+    first === 127 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168)
+  );
+}
+
+/**
+ * Public providers must use HTTPS. Plain HTTP is limited to private network
+ * addresses and requires the explicit setting, because the API key is sent in
+ * the clear on that connection.
+ */
+export function assertEndpointAllowed(
+  raw: string,
+  allowCleartext: boolean,
+): void {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("invalid-endpoint");
+  }
+  if (url.protocol === "https:") return;
+  if (url.protocol !== "http:" || !isPrivateHost(url.hostname)) {
+    throw new Error("insecure-endpoint");
+  }
+  if (!allowCleartext) throw new Error("cleartext-off");
+}
+
 export function normalizeAiTerm(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
@@ -259,6 +319,7 @@ export async function hydrateAiProvider(): Promise<void> {
 }
 
 async function withKey(config: AiProviderConfig): Promise<AiProviderConfig> {
+  assertEndpointAllowed(config.baseUrl, loadAllowCleartext());
   if (config.apiKey) return config;
   await hydrateAiProvider();
   const current = cachedConfig ?? loadAiProvider();
@@ -320,6 +381,7 @@ export function rankAiModels(models: string[]): string[] {
 }
 
 export async function fetchAiModels(config: AiProviderConfig): Promise<string[]> {
+  assertEndpointAllowed(config.baseUrl, loadAllowCleartext());
   const response = await fetch(`${config.baseUrl.replace(/\/$/, "")}/models`, {
     headers: requestHeaders(config),
   });

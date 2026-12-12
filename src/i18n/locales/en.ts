@@ -706,6 +706,13 @@ export const en = {
     missingKey: "Your API key isn't available on this device. Open Settings and save it again.",
     hiddenSuggestions_one: "1 related word wasn't found in the dictionary and was hidden.",
     hiddenSuggestions_other: "{{count}} related words weren't found in the dictionary and were hidden.",
+    allowHttpTitle: "Local servers",
+    allowHttpBody: "Public providers must use HTTPS. Enable this only for a model running on your own network.",
+    allowHttpLabel: "Allow HTTP for local servers",
+    allowHttpWarning: "The API key is sent unencrypted to that server. Only use this on a network you trust.",
+    insecureEndpoint: "Only HTTPS is allowed for this address. Use a local network address, or enable local HTTP in Settings.",
+    cleartextOff: "Local HTTP is off. Enable “Allow HTTP for local servers” in Settings, or use HTTPS.",
+    invalidEndpoint: "That address isn’t a valid URL.",
   },
 } as const;
 

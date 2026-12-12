@@ -146,15 +146,7 @@ export function LookupView({
       } catch (caught) {
         if (!active) return;
         setStatus(t("ai.failed"));
-        setError(
-          isCorsFailure(caught)
-            ? t("ai.corsError")
-            : caught instanceof Error && caught.message === "missing-api-key"
-              ? t("ai.missingKey")
-              : caught instanceof Error
-                ? caught.message
-                : String(caught),
-        );
+        setError(describeError(caught));
       } finally {
         if (active) {
           setLoaded(true);
@@ -251,6 +243,16 @@ export function LookupView({
       onToast(next ? t("entry.saved") : t("entry.save"));
       onSavedChange?.();
     }
+  };
+
+  const describeError = (caught: unknown): string => {
+    if (isCorsFailure(caught)) return t("ai.corsError");
+    const message = caught instanceof Error ? caught.message : String(caught);
+    if (message === "missing-api-key") return t("ai.missingKey");
+    if (message === "insecure-endpoint") return t("ai.insecureEndpoint");
+    if (message === "cleartext-off") return t("ai.cleartextOff");
+    if (message === "invalid-endpoint") return t("ai.invalidEndpoint");
+    return message;
   };
 
   const primaryLang = zhLocale ? "zh" : "en";

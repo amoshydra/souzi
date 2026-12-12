@@ -49,7 +49,7 @@ All screenshots are from the mobile layout (390×844).
 - Favorites and search history for both directions, stored locally.
 - Installable PWA with an offline app shell.
 - Dark/light/system theme.
-- No Souzi server, no account, no tracking. Online lookup is optional and sends only the word you look up to the model you configure.
+- No Souzi server, no account, no tracking. Online lookup is optional and sends only the word you look up to the model you configure. Public providers must use HTTPS; plain HTTP is limited to private network addresses behind an explicit setting.
 
 ## Run it
 

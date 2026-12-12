@@ -4,6 +4,10 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import type { Theme } from "../types";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import {
+  loadAllowCleartext,
+  saveAllowCleartext,
+} from "../lib/ai-provider";
+import {
   loadUiScale,
   saveUiScale,
   UI_SCALE_MAX,
@@ -30,6 +34,7 @@ export function SettingsView({
   const { t } = useTranslation();
   useDocumentTitle(t("settings.title"));
   const [scale, setScale] = useState(() => loadUiScale());
+  const [allowCleartext, setAllowCleartext] = useState(() => loadAllowCleartext());
 
   return (
     <div className="page settings-page">
@@ -160,6 +165,27 @@ export function SettingsView({
       </section>
 
       <AiProviderCard />
+
+      <section className="settings-card">
+        <div className="settings-card-head">
+          <div>
+            <h2>{t("ai.allowHttpTitle")}</h2>
+            <p>{t("ai.allowHttpBody")}</p>
+          </div>
+        </div>
+        <label className="settings-toggle">
+          <input
+            type="checkbox"
+            checked={allowCleartext}
+            onChange={(event) => {
+              setAllowCleartext(event.target.checked);
+              saveAllowCleartext(event.target.checked);
+            }}
+          />
+          <span>{t("ai.allowHttpLabel")}</span>
+        </label>
+        <p className="settings-hint">{t("ai.allowHttpWarning")}</p>
+      </section>
 
       <AiInsightsCard />
 

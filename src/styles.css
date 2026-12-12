@@ -5168,3 +5168,17 @@ html:lang(zh) .en-match-kind {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  font-size: var(--type-label-size);
+}
+
+.settings-toggle input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--jade);
+}
