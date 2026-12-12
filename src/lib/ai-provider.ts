@@ -173,6 +173,22 @@ Rules:
 - Everything stays in Chinese except the English gloss fields, which hold the
   English meaning or translation of that item.`;
 
+const MORE_PROMPT_EN = `You extend an existing English-Chinese learner entry.
+Given a term, a sense and its existing examples, write NEW examples in different
+everyday situations, without repeating the existing sentences.
+Return one JSON object: {"examples":[{"en":"sentence","zh":"translation"}]}
+Rules: 3 examples; each is 12 to 20 words long and longer than every existing
+example; the term appears in each sentence, used in the given sense; Chinese is
+fully Chinese (quoted English allowed).`;
+
+const MORE_PROMPT_ZH = `You extend an existing Chinese-English learner entry.
+Given a Chinese term, a sense and its existing examples, write NEW examples in
+different everyday situations, without repeating the existing ones.
+Return one JSON object: {"examples":[{"zh":"中文例句","en":"English translation"}]}
+Rules: 3 examples; each is 16 to 30 characters long and longer than every
+existing example; the term appears in each sentence, used in the given sense;
+English translations natural.`;
+
 type Attempt = { name: string; extra: Record<string, unknown> };
 
 const ATTEMPTS: Attempt[] = [
@@ -192,7 +208,6 @@ export function normalizeAiTerm(value: string): string {
 }
 
 export function loadAiProvider(): AiProviderConfig | null {
-  if (cachedConfig !== undefined) return cachedConfig;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
@@ -423,6 +438,33 @@ export async function requestAiExtras(
     },
     meta: { ...meta, phase: "extras" },
   };
+}
+
+export async function requestMoreExamples(
+  config: AiProviderConfig,
+  term: string,
+  direction: AiDirection,
+  sense: { pos?: string; zh?: string; en?: string },
+  existing: string[],
+  timeout = 90000,
+): Promise<{ examples: AiExample[]; meta: AiMeta }> {
+  const prompt = [
+    `Term: ${term}`,
+    `Sense: ${sense.zh ?? ""} (${sense.en ?? ""})`,
+    "Existing examples:",
+    ...existing.slice(0, 8).map((text) => `- ${text}`),
+  ].join("\n");
+  const { value, meta } = await requestJson(
+    config,
+    direction === "zh" ? MORE_PROMPT_ZH : MORE_PROMPT_EN,
+    prompt,
+    timeout,
+    700,
+  );
+  const examples = ((value.examples as AiExample[]) ?? []).filter(
+    (example) => example?.en && example?.zh,
+  );
+  return { examples, meta: { ...meta, phase: "extras" } };
 }
 
 export function flattenExamples(entry: AiEntry): AiExample[] {

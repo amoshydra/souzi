@@ -204,9 +204,7 @@ export function AiProviderCard({
         </ul>
       )}
 
-      {tested && !validation && (
-        <p className="settings-hint">{t("ai.keyStored")}</p>
-      )}
+      <p className="settings-hint">{t("ai.keyStored")}</p>
     </section>
   );
 }

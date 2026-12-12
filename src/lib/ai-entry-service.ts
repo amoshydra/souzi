@@ -7,7 +7,9 @@
 import {
   flattenExamples,
   normalizeAiTerm,
+  requestMoreExamples,
   type AiDirection,
+  type AiExample,
   requestAiCore,
   requestAiExtras,
   type AiEntry,
@@ -34,6 +36,34 @@ export type GeneratedEntry = {
 function cacheKey(term: string, direction: AiDirection): string {
   const normalized = normalizeAiTerm(term);
   return direction === "zh" ? `zh:${normalized}` : normalized;
+}
+
+function hasExtras(entry: AiEntry): boolean {
+  return Boolean(
+    (entry.collocations?.length ?? 0) +
+      (entry.phrases?.length ?? 0) +
+      (entry.synonyms?.length ?? 0) +
+      (entry.antonyms?.length ?? 0) +
+      (entry.family?.length ?? 0) ||
+      entry.note,
+  );
+}
+
+export async function ensureExtras(
+  config: AiProviderConfig,
+  term: string,
+  direction: AiDirection = "en",
+): Promise<AiEntry | null> {
+  const key = cacheKey(term, direction);
+  const record = await getAiEntry(key);
+  const entry = record?.entry as AiEntry | undefined;
+  if (!entry || hasExtras(entry)) return entry ?? null;
+  const extras = await requestAiExtras(config, term, direction);
+  recordExtras(extras.meta);
+  const merged: AiEntry = { ...entry, ...extras.entry };
+  await putAiEntry({ term: key, entry: merged, meta: extras.meta, savedAt: Date.now() });
+  await indexGeneratedExamples(key, flattenExamples(merged));
+  return merged;
 }
 
 export async function cachedEntry(
@@ -80,6 +110,17 @@ async function runGenerate(
   if (cached && cached.entry.senses?.length) {
     recordCacheHit();
     recordReuse(cached.reused.length);
+    if (!hasExtras(cached.entry)) {
+      try {
+        const merged = await ensureExtras(config, term, direction);
+        if (merged) {
+          onPhase?.("extras", merged);
+          return { ...cached, entry: merged };
+        }
+      } catch {
+        // keep the cached core; the UI can offer a retry
+      }
+    }
     return cached;
   }
 
@@ -160,4 +201,37 @@ export function reportsToJsonl(
   return `${reports
     .map((report) => JSON.stringify(report))
     .join("\n")}\n`;
+}
+
+export async function addMoreExamples(
+  config: AiProviderConfig,
+  term: string,
+  direction: AiDirection,
+  senseIndex: number,
+): Promise<AiExample[]> {
+  const key = cacheKey(term, direction);
+  const record = await getAiEntry(key);
+  const entry = record?.entry as AiEntry | undefined;
+  const sense = entry?.senses?.[senseIndex];
+  if (!entry || !sense) return [];
+  const existing = (sense.examples ?? []).map((example) =>
+    direction === "zh" ? example.zh : example.en,
+  );
+  const { examples } = await requestMoreExamples(
+    config,
+    term,
+    direction,
+    sense,
+    existing,
+  );
+  if (!examples.length) return [];
+  sense.examples = [...(sense.examples ?? []), ...examples];
+  await putAiEntry({
+    term: key,
+    entry,
+    meta: record?.meta,
+    savedAt: Date.now(),
+  });
+  await indexGeneratedExamples(key, examples);
+  return examples;
 }

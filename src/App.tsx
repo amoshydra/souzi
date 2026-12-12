@@ -39,6 +39,7 @@ import { getFullEnglishStatus, removeFullEnglishPack, searchFullEnglish } from "
 import { ChineseDownloadBanner } from "./components/ChineseDownloadBanner";
 import { PendingPacksCard } from "./components/PendingPacksCard";
 import { SearchPage } from "./components/SearchPage";
+import { applyUiScale } from "./lib/ui-scale";
 import { InstallView } from "./components/InstallView";
 import { SetupView } from "./components/SetupView";
 import { Logo } from "./components/Logo";
@@ -60,6 +61,11 @@ import {
 const EntryView = lazy(() =>
   import("./components/EntryView").then((module) => ({
     default: module.EntryView,
+  })),
+);
+const LookupView = lazy(() =>
+  import("./components/LookupView").then((module) => ({
+    default: module.LookupView,
   })),
 );
 const EnglishEntryView = lazy(() =>
@@ -137,6 +143,9 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   const initialRouteRef = useRef(true);
   const [route, setRoute] = useState<Route>(parseHash);
+  useEffect(() => {
+    applyUiScale();
+  }, []);
   const navRef = useRef<NavigationState>(createInitialNavigation(route));
   const [activeTab, setActiveTab] = useState<Tab>(navRef.current.activeTab);
   const [ready, setReady] = useState(false);
@@ -694,6 +703,7 @@ export default function App() {
               onOpenSimp={openSimp}
               onAbout={() => navigate({ name: "about" })}
               onOpenSettings={() => navigate({ name: "settings" })}
+              onOpenLookup={(term) => navigate({ name: "lookup", term })}
               onToast={showToast}
               homePrompt={
                 !packPromptDismissed && packPolicy.pending.length > 0 ? (
@@ -707,6 +717,22 @@ export default function App() {
                   />
                 ) : undefined
               }
+            />
+          ) : route.name === "lookup" ? (
+            <LookupView
+              term={route.term}
+              onBack={handleBack}
+              onOpenLookup={(term) => navigate({ name: "lookup", term })}
+              onOpenSettings={() => navigate({ name: "settings" })}
+              onSearchOffline={(term) => {
+                try {
+                  sessionStorage.setItem("souzi-query", term);
+                } catch {
+                  // storage unavailable
+                }
+                navigate({ name: "search" });
+              }}
+              onToast={showToast}
             />
           ) : route.name === "entry" ? (
             route.kind === "zh" ? (

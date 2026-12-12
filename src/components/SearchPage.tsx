@@ -15,31 +15,18 @@ import type {
   SearchIndex,
 } from "../types";
 import {
-  getAiEntry,
   getEnglishEntriesByIds,
   getEntriesByIds,
   listEnglishHistory,
   listHistory,
-  putAiEntry,
   removeEnglishHistory,
   removeHistory,
 } from "../lib/db";
 import {
   hydrateAiProvider,
-  isCorsFailure,
   loadAiProvider,
-  type AiDirection,
-  type AiEntry,
-  type AiMeta,
   type AiProviderConfig,
 } from "../lib/ai-provider";
-import {
-  generateEntry,
-  regenerateEntry,
-  reportEntry,
-} from "../lib/ai-entry-service";
-import type { ReusedExample } from "../lib/db";
-import { AiEntryCard } from "./AiEntryCard";
 import {
   englishFrequency,
   searchEnglishIndex,
@@ -88,6 +75,7 @@ export function SearchPage({
   onAbout,
   onToast,
   onOpenSettings,
+  onOpenLookup,
   homePrompt,
 }: {
   index: SearchIndex | null;
@@ -100,6 +88,7 @@ export function SearchPage({
   onAbout: () => void;
   onToast: (message: string, tone?: "default" | "error") => void;
   onOpenSettings?: () => void;
+  onOpenLookup?: (term: string) => void;
   homePrompt?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -114,20 +103,10 @@ export function SearchPage({
   const [chineseHits, setChineseHits] = useState<ChineseHit[]>([]);
   const [englishHits, setEnglishHits] = useState<EnglishHit[]>([]);
   const [searching, setSearching] = useState(false);
-  useEffect(() => {
-    setAiEntry(null);
-    setAiError(null);
-  }, [query]);
   const [showSearchSpinner, setShowSearchSpinner] = useState(false);
   const [history, setHistory] = useState<RecentItem[]>([]);
   const [examples, setExamples] = useState<string[]>([]);
   const [aiProvider, setAiProvider] = useState<AiProviderConfig | null>(() => loadAiProvider());
-  const [aiEntry, setAiEntry] = useState<AiEntry | null>(null);
-  const [aiMeta, setAiMeta] = useState<AiMeta | null>(null);
-  const [aiReused, setAiReused] = useState<ReusedExample[]>([]);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiExtrasLoading, setAiExtrasLoading] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     void hydrateAiProvider().then(() => setAiProvider(loadAiProvider()));
@@ -149,65 +128,6 @@ export function SearchPage({
   const total = chineseHits.length + englishHits.length;
   const spellingSuggestions =
     spellingSuggestion.query === trimmedQuery ? spellingSuggestion.words : [];
-
-  const generateAiEntry = async () => {
-    if (!aiProvider || !trimmedQuery) return;
-    const direction: AiDirection = isHanQuery ? "zh" : "en";
-    setAiLoading(true);
-    setAiExtrasLoading(false);
-    setAiError(null);
-    setAiEntry(null);
-    setAiReused([]);
-    try {
-      const result = await generateEntry(aiProvider, trimmedQuery, (phase, entry) => {
-        setAiEntry(entry);
-        if (phase === "core") setAiExtrasLoading(true);
-        if (phase === "extras") setAiExtrasLoading(false);
-      }, direction);
-      setAiEntry(result.entry);
-      setAiMeta(result.meta);
-      setAiReused(result.reused);
-    } catch (error) {
-      setAiError(
-        isCorsFailure(error)
-          ? t("ai.corsError")
-          : error instanceof Error
-            ? error.message
-            : String(error),
-      );
-    } finally {
-      setAiLoading(false);
-      setAiExtrasLoading(false);
-    }
-  };
-
-  const regenerateAiEntry = async () => {
-    if (!aiProvider || !trimmedQuery) return;
-    setAiLoading(true);
-    setAiExtrasLoading(false);
-    const direction: AiDirection = isHanQuery ? "zh" : "en";
-    try {
-      const result = await regenerateEntry(aiProvider, trimmedQuery, (phase, entry) => {
-        setAiEntry(entry);
-        if (phase === "core") setAiExtrasLoading(true);
-        if (phase === "extras") setAiExtrasLoading(false);
-      }, direction);
-      setAiEntry(result.entry);
-      setAiMeta(result.meta);
-    } catch (error) {
-      setAiError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setAiLoading(false);
-      setAiExtrasLoading(false);
-    }
-  };
-
-  const reportAiEntry = async () => {
-    if (!aiEntry || !trimmedQuery) return;
-    await reportEntry(trimmedQuery, aiEntry, aiMeta?.model ?? "", "user flagged");
-    onToast(t("ai.reported"));
-  };
-
 
   useEffect(() => {
     if (!hasQuery || searching) {
@@ -496,7 +416,11 @@ export function SearchPage({
             <EnglishResultCard
               key={`en-${hit.entry.id}`}
               entry={hit.entry}
-              onOpen={onOpenEnglish}
+              onOpen={(id) =>
+                aiProvider
+                  ? onOpenLookup?.(hit.entry.word)
+                  : onOpenEnglish(id)
+              }
             />
           ))}
         </div>
@@ -515,7 +439,11 @@ export function SearchPage({
             <ResultCard
               key={`zh-${hit.entry.id}`}
               entry={hit.entry}
-              onOpen={onOpenEntry}
+              onOpen={(id) =>
+                aiProvider
+                  ? onOpenLookup?.(hit.entry.simp)
+                  : onOpenEntry(id)
+              }
             />
           ))}
         </div>
@@ -543,6 +471,14 @@ export function SearchPage({
             className="search-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              const term = event.currentTarget.value.trim();
+              if (term && aiProvider) {
+                event.preventDefault();
+                onOpenLookup?.(term);
+              }
+            }}
             placeholder={t("search.placeholder")}
             aria-label={t("search.ariaLabel")}
             autoComplete="off"
@@ -659,33 +595,7 @@ export function SearchPage({
             </div>
           )}
 
-          {aiEntry && (
-            <AiEntryCard
-              entry={aiEntry}
-              model={aiMeta?.model}
-              reused={aiReused}
-              regenerating={aiLoading || aiExtrasLoading}
-              onRegenerate={() => void regenerateAiEntry()}
-              onReport={() => void reportAiEntry()}
-            />
-          )}
-
-          {aiLoading && (
-            <div className="ai-loading">
-              <Loader2 size={15} className="spin" aria-hidden="true" />
-              {t("ai.generating")}
-            </div>
-          )}
-
-          {aiError && (
-            <div className="english-note english-note-error" role="alert">
-              {aiError}
-            </div>
-          )}
-
           {!searching &&
-            !aiEntry &&
-            !aiLoading &&
             total === 0 &&
             spellingSuggestions.length === 0 && (
             <div className="empty-card">
@@ -706,8 +616,7 @@ export function SearchPage({
                 <button
                   type="button"
                   className="button button-primary ai-generate"
-                  onClick={() => void generateAiEntry()}
-                  disabled={aiLoading}
+                  onClick={() => onOpenLookup?.(trimmedQuery)}
                 >
                   {t("ai.generate", { term: trimmedQuery })}
                 </button>
