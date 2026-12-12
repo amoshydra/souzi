@@ -676,7 +676,8 @@ export const zhHans = {
     wordsInExample: "句中的词",
     dictionaryEntry: "词典词条",
     online: "在线",
-    hiddenSuggestions: "有 {{count}} 个相关词未在词典中找到，已隐藏。",
     missingKey: "本设备上没有找到你的 API 密钥，请在“设置”中重新保存。",
+    hiddenSuggestions_one: "有 1 个相关词未在词典中找到，已隐藏。",
+    hiddenSuggestions_other: "有 {{count}} 个相关词未在词典中找到，已隐藏。",
   },
 } satisfies DeepString<EnglishCatalog>;

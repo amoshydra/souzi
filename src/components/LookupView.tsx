@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Copy, Loader2, RefreshCw, Star, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -97,6 +97,7 @@ export function LookupView({
   const [error, setError] = useState<string | null>(null);
   const [moreBusy, setMoreBusy] = useState<number | null>(null);
   const [status, setStatus] = useState("");
+  const historyTerm = useRef<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [canSave, setCanSave] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -216,6 +217,8 @@ export function LookupView({
 
   useEffect(() => {
     if (!entry) return;
+    if (historyTerm.current === term) return;
+    historyTerm.current = term;
     const remember = async () => {
       if (isHan(term)) {
         const local = await getEntryBySimp(term);

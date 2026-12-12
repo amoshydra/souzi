@@ -660,6 +660,12 @@ export type ReusedExample = { en: string; zh: string; source: string };
  * Index every generated sentence by the words it contains, so a later lookup
  * of any of those words can reuse it without another model call.
  */
+const INDEX_STOPWORDS = new Set(
+  "the and for with from this that these those have has had was were are been being not but you your our their his her its they them we he she it i me my mine ours yours a an of to in on at by as is be do does did will would can could should may might must or if then than there here what which who whom when where why how all any both each few more most other some such only own same too very just also into over under again further once".split(
+    " ",
+  ),
+);
+
 export async function indexGeneratedExamples(
   source: string,
   examples: { en: string; zh: string }[],
@@ -672,7 +678,7 @@ export async function indexGeneratedExamples(
     const seen = new Set<string>();
     for (const raw of example.en.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []) {
       const word = raw.replace(/'s$/, "");
-      if (seen.has(word)) continue;
+      if (word.length < 4 || INDEX_STOPWORDS.has(word) || seen.has(word)) continue;
       seen.add(word);
       const list = words.get(word) ?? [];
       list.push({ en: example.en, zh: example.zh, source });

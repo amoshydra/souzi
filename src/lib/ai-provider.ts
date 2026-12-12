@@ -224,7 +224,9 @@ export function loadAiProvider(): AiProviderConfig | null {
     cachedConfig = {
       baseUrl: parsed.baseUrl,
       model: parsed.model,
-      apiKey: parsed.apiKey ?? "",
+      // Keep a key that was already hydrated from secure storage; the plain
+      // localStorage copy is intentionally empty once the key is secured.
+      apiKey: parsed.apiKey || cachedConfig?.apiKey || "",
     };
     return cachedConfig;
   } catch {
@@ -245,7 +247,8 @@ export async function hydrateAiProvider(): Promise<void> {
     try {
       const { readSecret } = await import("./secure-store");
       const key = await readSecret("ai-api-key");
-      if (key) cachedConfig = { ...loadAiProvider()!, apiKey: key };
+      const latest = loadAiProvider();
+      if (key && latest) cachedConfig = { ...latest, apiKey: key };
     } catch {
       // Secure storage is optional; the localStorage copy is the fallback.
     } finally {
@@ -499,15 +502,21 @@ async function requestJsonStreamNative(
         // rejection comes from the stream() promise
       }).then((handle) => handles.push(handle)),
     ]);
-    await LlmStream.stream({
+    const result = await LlmStream.stream({
       id,
       url,
       headers: requestHeaders(config),
       body,
     });
+    if (result?.text) accumulated = result.text;
     return {
       value: extractJson(accumulated) as Record<string, unknown>,
-      meta: { ms: Date.now() - started, model: config.model, variant: "stream-native" },
+      meta: {
+        ms: Date.now() - started,
+        model: config.model,
+        variant: "stream-native",
+        completionTokens: Math.round(accumulated.length / 4),
+      },
     };
   } finally {
     for (const handle of handles) void handle.remove();
@@ -604,7 +613,12 @@ async function requestJsonStream(
     }
     return {
       value: extractJson(text) as Record<string, unknown>,
-      meta: { ms: Date.now() - started, model: config.model, variant: "stream" },
+      meta: {
+        ms: Date.now() - started,
+        model: config.model,
+        variant: "stream",
+        completionTokens: Math.round(text.length / 4),
+      },
     };
   } finally {
     clearTimeout(timer);
