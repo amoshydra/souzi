@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Souzi · LLM-first prototype</title>
+<style>
+  :root {
+    --bg: #f7f3e8; --surface: #fffdf7; --surface-2: #f1ecdf; --ink: #17211d;
+    --muted: #5c6862; --line: #ded6c5; --jade: #1f4d40; --jade-2: #2d6b58;
+    --jade-soft: #dfece5; --warn: #a06a12; --bad: #a42a2a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .app { max-width: 460px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+  header {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 8px; background: var(--jade); color: #fff;
+    display: grid; place-items: center; font-size: 14px;
+  }
+  .spacer { flex: 1; }
+  .ghost {
+    border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+    border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .ghost.on { border-color: var(--warn); color: var(--warn); background: #fdf6e8; }
+  main { padding: 16px; flex: 1; }
+
+  /* home */
+  .hero { padding: 22px 0 10px; }
+  .hero h1 { font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 0 0 4px; }
+  .hero p { color: var(--muted); margin: 0; font-size: 14px; }
+  .search { display: flex; gap: 8px; margin: 18px 0 10px; }
+  .search input {
+    flex: 1; padding: 14px 16px; font: inherit; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  }
+  .search button {
+    padding: 0 18px; border-radius: 12px; border: 0; background: var(--jade); color: #fff;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--jade-2); color: var(--jade); }
+  .recent { margin-top: 26px; }
+  .label {
+    font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+    margin: 0 0 8px;
+  }
+  .recent-list { display: flex; flex-direction: column; }
+  .recent-list button {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+    border: 0; border-bottom: 1px solid var(--line); background: transparent; color: inherit;
+    padding: 10px 2px; font: inherit; text-align: left; cursor: pointer;
+  }
+  .recent-list small { color: var(--muted); }
+
+  /* entry */
+  .entry-head { padding: 6px 0 2px; }
+  .word-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .word-row h1 { font-family: Georgia, "Times New Roman", serif; font-size: 40px; margin: 0; line-height: 1.1; }
+  .pron { color: var(--muted); font-size: 15px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .badge {
+    font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
+    border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--muted);
+  }
+  .badge.ai { border-color: var(--jade-2); color: var(--jade-2); background: var(--jade-soft); }
+  .badge.low { border-color: var(--warn); color: var(--warn); background: #fdf6e8; }
+  .caveat {
+    margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--warn);
+    background: #fdf6e8; border-radius: 8px; font-size: 14px;
+  }
+  .caveat p { margin: 0; }
+  .caveat p + p { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .caveat.note { border-left-color: var(--jade); background: var(--jade-soft); }
+
+  .sense { padding: 18px 0 4px; border-top: 1px solid var(--line); margin-top: 16px; }
+  .sense:first-of-type { border-top: 0; margin-top: 10px; }
+  .sense-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .pos { font-weight: 700; color: var(--jade); font-style: italic; }
+  .zh { font-size: 17px; }
+  .en { color: var(--muted); font-size: 14px; }
+  .examples { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+  .examples li { padding-left: 12px; border-left: 2px solid var(--line); }
+  .examples .zh-line { color: var(--muted); display: block; margin-top: 2px; }
+  mark { background: var(--jade-soft); color: inherit; border-radius: 3px; padding: 0 2px; }
+  .wlink {
+    all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong);
+    padding-bottom: 1px;
+  }
+  .wlink:hover, .wlink:focus-visible { color: var(--jade); border-bottom-color: var(--jade); }
+  .wlink.mark { background: var(--jade-soft); border-bottom-color: transparent; border-radius: 3px; padding: 0 2px; }
+
+  .section { margin-top: 22px; }
+  .section h3 {
+    font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+    margin: 0 0 8px;
+  }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .note {
+    margin-top: 20px; padding: 12px 14px; border-left: 3px solid var(--jade);
+    background: var(--jade-soft); border-radius: 8px; font-size: 14px;
+  }
+  .reused li { border-left-color: var(--jade-soft); }
+  .source { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .meta {
+    margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 11px; display: flex; gap: 12px; flex-wrap: wrap;
+  }
+  .meta button {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 8px; padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer;
+  }
+
+  /* skeleton */
+  .shimmer {
+    background: linear-gradient(90deg, var(--surface-2) 25%, #f8f4ea 37%, var(--surface-2) 63%);
+    background-size: 400% 100%; animation: shimmer 1.4s ease infinite; border-radius: 6px;
+  }
+  @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+  .sk-word { width: 46%; height: 38px; margin-bottom: 12px; }
+  .sk-line { height: 13px; margin: 8px 0; }
+  .sk-line.w70 { width: 70%; } .sk-line.w45 { width: 45%; } .sk-line.w88 { width: 88%; }
+  .pending { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--jade-2); animation: pulse 1s infinite alternate; }
+  @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
+  .error { padding: 12px 14px; border-left: 3px solid var(--bad); background: #fbeeee; border-radius: 8px; }
+  .error button { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><span class="brand-mark">字</span> Souzi</div>
+    <div class="spacer"></div>
+    <button class="ghost" id="offlineToggle" title="Simulate offline mode">Offline</button>
+  </header>
+
+  <main id="view"></main>
+</div>
+
+<script>
+const view = document.getElementById("view");
+const offlineToggle = document.getElementById("offlineToggle");
+const state = {
+  offline: false,
+  stack: [],
+  recents: JSON.parse(localStorage.getItem("souzi-proto-recents") || "[]")
+};
+offlineToggle.addEventListener("click", () => {
+  state.offline = !state.offline;
+  offlineToggle.classList.toggle("on", state.offline);
+  if (state.stack.length) renderEntry(state.stack[state.stack.length - 1]);
+});
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hasHan = (s) => /[\u3400-\u9fff]/.test(s);
+const direction = (term) => (hasHan(term) ? "zh" : "en");
+
+const STOPWORDS = new Set(("a an the and or but if then than that this these those of to in on at by for with from as is are was were be been being do does did have has had will would can could should may might must not no nor so very too also just only out up down over under again more most some any all each every other such own same both few many much i you he she it we they me him her us them my your his its our their").split(" "));
+
+function highlight(term, text) {
+  const target = term.toLowerCase();
+  return String(text ?? "").split(/([A-Za-z][A-Za-z'-]*)/).map((part) => {
+    if (!/^[A-Za-z][A-Za-z'-]*$/.test(part)) return esc(part);
+    const lower = part.toLowerCase();
+    if (lower === target || lower === `${target}s` || lower === `${target}ed` || lower === `${target}ing`) {
+      return `<span class="wlink mark">${esc(part)}</span>`;
+    }
+    if (part.length < 3 || STOPWORDS.has(lower)) return esc(part);
+    return `<button class="wlink" data-term="${esc(lower)}">${esc(part)}</button>`;
+  }).join("");
+}
+
+function pushRecent(term) {
+  state.recents = [term, ...state.recents.filter((item) => item !== term)].slice(0, 8);
+  localStorage.setItem("souzi-proto-recents", JSON.stringify(state.recents));
+}
+
+function home() {
+  state.stack = [];
+  view.innerHTML = `
+    <section class="hero">
+      <h1>Look up any word.</h1>
+      <p>The entry is written for you, right now — senses, examples, collocations, the lot.</p>
+    </section>
+    <form class="search" id="searchForm">
+      <input id="term" placeholder="English or 中文…" autocomplete="off" autofocus>
+      <button type="submit">Look up</button>
+    </form>
+    <div class="chips" id="samples">
+      ${["serendipity","labubu","run","ubiquitous","打卡","内卷"].map((w) => `<button class="chip" data-term="${w}">${w}</button>`).join("")}
+    </div>
+    ${state.recents.length ? `
+      <section class="recent">
+        <p class="label">Recent</p>
+        <div class="recent-list">
+          ${state.recents.map((w) => `<button data-term="${esc(w)}"><span>${esc(w)}</span><small>${hasHan(w) ? "中文" : "English"}</small></button>`).join("")}
+        </div>
+      </section>` : ""}
+  `;
+  document.getElementById("searchForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const term = document.getElementById("term").value.trim();
+    if (term) open(term);
+  });
+  view.querySelectorAll("[data-term]").forEach((button) => {
+    button.addEventListener("click", () => open(button.dataset.term));
+  });
+}
+
+function open(term) {
+  if (state.stack[state.stack.length - 1] !== term) state.stack.push(term);
+  pushRecent(term);
+  renderEntry(term);
+}
+
+function skeleton(term) {
+  return `
+    <div class="entry-head">
+      <div class="shimmer sk-word"></div>
+      <div class="badges"><span class="badge ai">generating</span></div>
+    </div>
+    <section class="sense">
+      <div class="shimmer sk-line w45"></div>
+      <div class="shimmer sk-line w88"></div>
+      <div class="shimmer sk-line w70"></div>
+      <div class="shimmer sk-line w88"></div>
+    </section>
+    <p class="pending"><span class="dot"></span> Writing “${esc(term)}”…</p>
+  `;
+}
+
+async function renderEntry(term) {
+  const dir = direction(term);
+  view.innerHTML = `
+    <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
+    ${skeleton(term)}
+  `;
+  document.getElementById("back").addEventListener("click", () => {
+    state.stack.pop();
+    const previous = state.stack[state.stack.length - 1];
+    if (previous) renderEntry(previous); else home();
+  });
+
+  if (state.offline) {
+    try {
+      const response = await fetch(`/api/static?term=${encodeURIComponent(term)}&direction=${dir}`);
+      const data = await response.json();
+      if (!data.entry) {
+        view.innerHTML = `
+          <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
+          <div class="error">“${esc(term)}” is not in the offline dictionary. Turn off Offline to generate it.
+            <br><button class="ghost" id="retry">Generate online</button></div>`;
+        document.getElementById("back").addEventListener("click", () => { state.stack.pop(); home(); });
+        document.getElementById("retry").addEventListener("click", () => {
+          state.offline = false; offlineToggle.classList.remove("on"); renderEntry(term);
+        });
+        return;
+      }
+      paint(data.entry, { offline: true, reused: [] }, null);
+      return;
+    } catch {
+      view.innerHTML = `<div class="error">Offline lookup failed.</div>`;
+      return;
+    }
+  }
+
+  try {
+    const started = performance.now();
+    const coreResponse = await fetch("/api/core", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ term, direction: dir })
+    });
+    const core = await coreResponse.json();
+    if (!coreResponse.ok) throw new Error(core.error || coreResponse.status);
+    const coreMs = Math.round(performance.now() - started);
+    paint(core.entry, { ms: coreMs, meta: core.meta, reused: core.reused || [], cached: core.cached }, "extras");
+
+    const extrasStart = performance.now();
+    const extrasResponse = await fetch("/api/extras", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ term, direction: dir })
+    });
+    const extras = await extrasResponse.json();
+    if (!extrasResponse.ok) throw new Error(extras.error || extrasResponse.status);
+    const extrasMs = Math.round(performance.now() - extrasStart);
+    applyExtras(extras.extras, extrasMs, term, dir, core.entry);
+  } catch (error) {
+    view.innerHTML = `
+      <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
+      <div class="error">Could not generate “${esc(term)}”.<br><small>${esc(error.message)}</small>
+        <br><button class="ghost" id="retry">Try again</button></div>`;
+    document.getElementById("back").addEventListener("click", () => { state.stack.pop(); home(); });
+    document.getElementById("retry").addEventListener("click", () => renderEntry(term));
+  }
+}
+
+let currentExtrasTarget = null;
+function paint(entry, info, extrasState) {
+  const dir = direction(entry.headword || "");
+  const low = entry.confidence != null && entry.confidence < 0.4;
+  const caveat = entry.caveat && (entry.caveat.zh || entry.caveat.en) ? entry.caveat : null;
+  const senses = (entry.senses || []).map((sense) => {
+    const examples = (sense.examples || []).length
+      ? `<ul class="examples">${sense.examples.map((example) => `
+          <li><span>${highlight(entry.headword, example[dir === "zh" ? "zh" : "en"])}</span>
+          <span class="zh-line">${esc(example[dir === "zh" ? "en" : "zh"])}</span></li>`).join("")}</ul>`
+      : "";
+    return `<section class="sense">
+      <div class="sense-head">
+        <span class="pos">${esc(sense.pos || "")}</span>
+        <span class="zh" lang="zh-Hans">${esc(sense.zh || "")}</span>
+        ${sense.en ? `<span class="en" lang="en">${esc(sense.en)}</span>` : ""}
+      </div>
+      ${examples}
+    </section>`;
+  }).join("");
+
+  const reused = (info.reused || []).length ? `
+    <section class="section">
+      <h3>Seen in other entries</h3>
+      <ul class="examples reused">
+        ${info.reused.map((item) => `<li><span>${esc(item.en)}</span>
+          <span class="zh-line">${esc(item.zh)}</span>
+          <span class="source">from “${esc(item.source)}”</span></li>`).join("")}
+      </ul>
+    </section>` : "";
+
+  view.innerHTML = `
+    <button class="ghost" id="back" style="margin-bottom:10px">← Back</button>
+    <div class="entry-head">
+      <div class="word-row">
+        <h1>${esc(entry.headword)}</h1>
+        ${entry.pinyin ? `<span class="pron">${esc(entry.pinyin)}</span>` : ""}
+        ${entry.phonetic ? `<span class="pron">/${esc(entry.phonetic)}/</span>` : ""}
+      </div>
+      <div class="badges">
+        <span class="badge ${entry.offline ? "" : "ai"}">${entry.offline ? "offline copy" : "AI generated"}</span>
+        ${entry.kind && entry.kind !== "word" ? `<span class="badge">${esc(entry.kind)}</span>` : ""}
+        ${entry.confidence != null ? `<span class="badge ${low ? "low" : ""}">confidence ${Math.round(entry.confidence * 100)}%</span>` : ""}
+        ${info.cached ? `<span class="badge">cached</span>` : ""}
+      </div>
+      ${caveat ? `<div class="caveat ${low ? "" : "note"}"><p lang="zh-Hans">${esc(caveat.zh)}</p><p lang="en">${esc(caveat.en)}</p></div>` : ""}
+    </div>
+    ${senses}
+    ${entry.offline && entry.examples?.length ? `
+      <section class="section"><h3>Examples</h3>
+        <ul class="examples">${entry.examples.map((example) => `
+          <li><span>${highlight(entry.headword, example.en)}</span>
+          <span class="zh-line">${esc(example.zh)}</span></li>`).join("")}</ul>
+      </section>` : ""}
+    <div id="extras">
+      ${extrasState === "extras" ? `<section class="section"><h3>Collocations &amp; usage</h3>
+        <p class="pending"><span class="dot"></span> Adding collocations, synonyms and phrases…</p></section>` : ""}
+    </div>
+    ${reused}
+    <div class="meta" id="meta">
+      ${entry.offline ? `<span>Bundled dictionary · no model call</span>` : `<span id="timing">core ${info.ms ?? info.meta?.ms ?? "?"} ms</span><span>${esc(info.meta?.model || "")}</span>`}
+      <span class="spacer"></span>
+      <button id="again">Regenerate</button>
+    </div>
+  `;
+  document.getElementById("back").addEventListener("click", () => {
+    state.stack.pop();
+    const previous = state.stack[state.stack.length - 1];
+    if (previous) renderEntry(previous); else home();
+  });
+  document.getElementById("again").addEventListener("click", () => renderEntry(entry.headword));
+  currentExtrasTarget = { term: entry.headword, dir, entry, coreMs: info.ms ?? info.meta?.ms };
+  view.querySelectorAll(".examples .wlink[data-term]").forEach((button) => {
+    button.addEventListener("click", () => open(button.dataset.term));
+  });
+}
+
+function applyExtras(extras, ms, term, dir, core) {
+  const host = document.getElementById("extras");
+  if (!host) return;
+  const groups = [
+    ["Collocations", (extras.collocations || []).map((item) => item.en + (item.zh ? ` · ${item.zh}` : ""))],
+    ["Phrases", (extras.phrases || []).map((item) => item.en + (item.zh ? ` · ${item.zh}` : ""))],
+    ["Synonyms", (extras.synonyms || []).map((item) => item.word)],
+    ["Antonyms", (extras.antonyms || []).map((item) => item.word)],
+    ["Word family", (extras.family || []).map((item) => item.word)],
+  ].filter(([, items]) => items.length);
+  host.innerHTML = groups.map(([label, items]) => `
+    <section class="section"><h3>${label}</h3>
+      <div class="pills">${items.map((item) => {
+        const word = item.split(" · ")[0];
+        return `<button class="chip" data-term="${esc(word)}">${esc(item)}</button>`;
+      }).join("")}</div>
+    </section>`).join("") +
+    (extras.note ? `<p class="note" lang="zh-Hans">${esc(extras.note)}</p>` : "");
+  host.querySelectorAll("[data-term]").forEach((button) => {
+    button.addEventListener("click", () => open(button.dataset.term));
+  });
+  const timing = document.getElementById("timing");
+  if (timing && currentExtrasTarget?.coreMs) {
+    timing.textContent = `core ${currentExtrasTarget.coreMs} ms · extras ${ms} ms`;
+  }
+}
+
+home();
+</script>
+</body>
+</html>
