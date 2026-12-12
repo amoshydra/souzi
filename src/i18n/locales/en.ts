@@ -704,6 +704,7 @@ export const en = {
     dictionaryEntry: "Dictionary entry",
     online: "Online",
     hiddenSuggestions: "{{count}} related words weren't found in the dictionary and were hidden.",
+    missingKey: "Your API key isn't available on this device. Open Settings and save it again.",
   },
 } as const;
 

@@ -677,5 +677,6 @@ export const zhHant = {
     dictionaryEntry: "詞典詞條",
     online: "線上",
     hiddenSuggestions: "有 {{count}} 個相關詞未在詞典中找到，已隱藏。",
+    missingKey: "本裝置上找不到你的 API 金鑰，請在「設定」中重新儲存。",
   },
 } satisfies DeepString<EnglishCatalog>;

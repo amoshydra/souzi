@@ -148,9 +148,11 @@ export function LookupView({
         setError(
           isCorsFailure(caught)
             ? t("ai.corsError")
-            : caught instanceof Error
-              ? caught.message
-              : String(caught),
+            : caught instanceof Error && caught.message === "missing-api-key"
+              ? t("ai.missingKey")
+              : caught instanceof Error
+                ? caught.message
+                : String(caught),
         );
       } finally {
         if (active) {

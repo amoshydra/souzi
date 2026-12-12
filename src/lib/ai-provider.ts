@@ -235,19 +235,34 @@ export function loadAiProvider(): AiProviderConfig | null {
 
 /** Load the API key from secure storage once per session. */
 export async function hydrateAiProvider(): Promise<void> {
+  const config = loadAiProvider();
+  if (!config) return;
+  // A config with a key needs no hydration; one without must always retry,
+  // otherwise a key saved after the first attempt would never be picked up.
+  if (config.apiKey) return;
   if (hydrating) return hydrating;
   hydrating = (async () => {
-    const config = loadAiProvider();
-    if (!config) return;
     try {
       const { readSecret } = await import("./secure-store");
       const key = await readSecret("ai-api-key");
-      if (key) cachedConfig = { ...config, apiKey: key };
+      if (key) cachedConfig = { ...loadAiProvider()!, apiKey: key };
     } catch {
       // Secure storage is optional; the localStorage copy is the fallback.
+    } finally {
+      hydrating = null;
     }
   })();
   return hydrating;
+}
+
+async function withKey(config: AiProviderConfig): Promise<AiProviderConfig> {
+  if (config.apiKey) return config;
+  await hydrateAiProvider();
+  const current = cachedConfig ?? loadAiProvider();
+  if (!current?.apiKey) {
+    throw new Error("missing-api-key");
+  }
+  return current;
 }
 
 export async function saveAiProvider(config: AiProviderConfig): Promise<void> {
@@ -321,12 +336,13 @@ export function extractJson(text: string): unknown {
 }
 
 async function requestJson(
-  config: AiProviderConfig,
+  initialConfig: AiProviderConfig,
   system: string,
   term: string,
   timeout: number,
   maxTokens: number,
 ): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
+  const config = await withKey(initialConfig);
   let lastError: unknown = null;
   for (const attempt of ATTEMPTS) {
     const controller = new AbortController();
@@ -445,11 +461,12 @@ type LlmStreamPlugin = {
 const LlmStream = registerPlugin<LlmStreamPlugin>("LlmStream");
 
 async function requestJsonStreamNative(
-  config: AiProviderConfig,
+  initialConfig: AiProviderConfig,
   system: string,
   prompt: string,
   onText?: (text: string) => void,
 ): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
+  const config = await withKey(initialConfig);
   const id = randomId();
   const started = Date.now();
   const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
@@ -498,13 +515,14 @@ async function requestJsonStreamNative(
 }
 
 async function requestJsonStream(
-  config: AiProviderConfig,
+  initialConfig: AiProviderConfig,
   system: string,
   prompt: string,
   timeout: number,
   maxTokens: number,
   onText?: (text: string) => void,
 ): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
+  const config = await withKey(initialConfig);
   if (Capacitor.isNativePlatform()) {
     const native = await requestJsonStreamNative(config, system, prompt, onText);
     return native;

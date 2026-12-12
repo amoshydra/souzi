@@ -53,7 +53,13 @@ export function AiProviderCard({
       setStatus(t("ai.modelsLoaded", { count: list.length }));
       if (!model && list.length) setModel(list[0]);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      setStatus(
+        error instanceof Error && error.message === "missing-api-key"
+          ? t("ai.missingKey")
+          : error instanceof Error
+            ? error.message
+            : String(error),
+      );
     } finally {
       setBusy(null);
     }
@@ -75,7 +81,13 @@ export function AiProviderCard({
         setStatus(t("ai.connectedLowConfidence"));
       }
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      setStatus(
+        error instanceof Error && error.message === "missing-api-key"
+          ? t("ai.missingKey")
+          : error instanceof Error
+            ? error.message
+            : String(error),
+      );
     } finally {
       setBusy(null);
       setTested(true);
