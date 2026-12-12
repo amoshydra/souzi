@@ -774,6 +774,15 @@ export default function App() {
               onOpenLocal={(kind, id) =>
                 navigate({ name: "entry", kind, id })
               }
+              isKnownWord={
+                englishIndex && !fullEnglishMeta
+                  ? (word) =>
+                      Boolean(
+                        englishIndex.words[word]?.length ||
+                          englishIndex.variants[word]?.length,
+                      )
+                  : undefined
+              }
               onToast={showToast}
             />
           ) : route.name === "entry" ? (

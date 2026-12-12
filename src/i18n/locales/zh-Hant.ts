@@ -676,5 +676,6 @@ export const zhHant = {
     wordsInExample: "句中的詞",
     dictionaryEntry: "詞典詞條",
     online: "線上",
+    hiddenSuggestions: "有 {{count}} 個相關詞未在詞典中找到，已隱藏。",
   },
 } satisfies DeepString<EnglishCatalog>;

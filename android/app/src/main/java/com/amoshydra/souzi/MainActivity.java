@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DictionaryDownloaderPlugin.class);
         registerPlugin(FullEnglishDictionaryPlugin.class);
         registerPlugin(SpeechPlugin.class);
+        registerPlugin(LlmStreamPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         applyFontScale(getResources().getConfiguration().fontScale);

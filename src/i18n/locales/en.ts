@@ -703,6 +703,7 @@ export const en = {
     wordsInExample: "Words in this sentence",
     dictionaryEntry: "Dictionary entry",
     online: "Online",
+    hiddenSuggestions: "{{count}} related words weren't found in the dictionary and were hidden.",
   },
 } as const;
 

@@ -1,3 +1,5 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+
 /**
  * AI provider: settings, model listing, two-phase entry generation, validation.
  *
@@ -385,8 +387,263 @@ async function requestJson(
   throw lastError instanceof Error ? lastError : new Error("request failed");
 }
 
+function partialSenses(text: string): AiSense[] {
+  const key = text.indexOf('"senses"');
+  if (key < 0) return [];
+  const start = text.indexOf("[", key);
+  if (start < 0) return [];
+  const out: AiSense[] = [];
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let objectStart = -1;
+  for (let index = start + 1; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+    } else if (char === "{") {
+      if (depth === 0) objectStart = index;
+      depth += 1;
+    } else if (char === "}") {
+      depth -= 1;
+      if (depth === 0 && objectStart >= 0) {
+        try {
+          const sense = JSON.parse(text.slice(objectStart, index + 1)) as AiSense;
+          if (sense && (sense.zh || sense.pos)) out.push(sense);
+        } catch {
+          // incomplete object
+        }
+        objectStart = -1;
+      }
+    } else if (char === "]" && depth === 0) {
+      break;
+    }
+  }
+  return out;
+}
+
+type LlmStreamPlugin = {
+  stream(options: {
+    id: string;
+    url: string;
+    headers: Record<string, string>;
+    body: string;
+  }): Promise<{ text: string }>;
+  cancel(options: { id: string }): Promise<void>;
+  addListener(
+    eventName: "delta" | "done" | "error",
+    listener: (event: { text?: string; message?: string }) => void,
+  ): Promise<PluginListenerHandle>;
+};
+
+const LlmStream = registerPlugin<LlmStreamPlugin>("LlmStream");
+
+async function requestJsonStreamNative(
+  config: AiProviderConfig,
+  system: string,
+  prompt: string,
+  onText?: (text: string) => void,
+): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
+  const id = randomId();
+  const started = Date.now();
+  const url = `${config.baseUrl.replace(/\/$/, "")}/chat/completions`;
+  const body = JSON.stringify({
+    model: config.model,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: prompt },
+    ],
+    temperature: 0.4,
+    max_tokens: 600,
+    stream: true,
+    response_format: { type: "json_object" },
+    reasoning_effort: "off",
+  });
+  let accumulated = "";
+  const handles: PluginListenerHandle[] = [];
+  try {
+    await Promise.all([
+      LlmStream.addListener("delta", (event: { text?: string }) => {
+        if (event.text) {
+          accumulated = event.text;
+          onText?.(accumulated);
+        }
+      }).then((handle) => handles.push(handle)),
+      LlmStream.addListener("done", (event: { text?: string }) => {
+        if (event.text) accumulated = event.text;
+      }).then((handle) => handles.push(handle)),
+      LlmStream.addListener("error", () => {
+        // rejection comes from the stream() promise
+      }).then((handle) => handles.push(handle)),
+    ]);
+    await LlmStream.stream({
+      id,
+      url,
+      headers: requestHeaders(config),
+      body,
+    });
+    return {
+      value: extractJson(accumulated) as Record<string, unknown>,
+      meta: { ms: Date.now() - started, model: config.model, variant: "stream-native" },
+    };
+  } finally {
+    for (const handle of handles) void handle.remove();
+  }
+}
+
+async function requestJsonStream(
+  config: AiProviderConfig,
+  system: string,
+  prompt: string,
+  timeout: number,
+  maxTokens: number,
+  onText?: (text: string) => void,
+): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
+  if (Capacitor.isNativePlatform()) {
+    const native = await requestJsonStreamNative(config, system, prompt, onText);
+    return native;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  const started = Date.now();
+  try {
+    const response = await fetch(`${config.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: requestHeaders(config),
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: config.model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        temperature: 0.4,
+        max_tokens: maxTokens,
+        stream: true,
+        response_format: { type: "json_object" },
+        reasoning_effort: "off",
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`${response.status} ${(await response.text()).slice(0, 120)}`);
+    }
+    const type = response.headers.get("content-type") ?? "";
+    let text = "";
+    if (!response.body || !type.includes("event-stream")) {
+      const payload = (await response.json()) as {
+        choices?: { message?: { content?: string } }[];
+        usage?: { prompt_tokens?: number; completion_tokens?: number };
+      };
+      text = payload.choices?.[0]?.message?.content ?? "";
+      onText?.(text);
+      return {
+        value: extractJson(text) as Record<string, unknown>,
+        meta: {
+          ms: Date.now() - started,
+          model: config.model,
+          variant: "stream-fallback",
+          promptTokens: payload.usage?.prompt_tokens,
+          completionTokens: payload.usage?.completion_tokens,
+        },
+      };
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary >= 0) {
+        const chunk = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        for (const line of chunk.split("\n")) {
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+          try {
+            const event = JSON.parse(data) as {
+              choices?: { delta?: { content?: string } }[];
+            };
+            const delta = event.choices?.[0]?.delta?.content;
+            if (delta) {
+              text += delta;
+              onText?.(text);
+            }
+          } catch {
+            // keep-alive or partial event
+          }
+        }
+        boundary = buffer.indexOf("\n\n");
+      }
+    }
+    return {
+      value: extractJson(text) as Record<string, unknown>,
+      meta: { ms: Date.now() - started, model: config.model, variant: "stream" },
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function emptyExtras(): Pick<AiEntry, "collocations" | "synonyms" | "antonyms" | "phrases" | "family" | "note"> {
   return { collocations: [], synonyms: [], antonyms: [], phrases: [], family: [], note: "" };
+}
+
+function buildCoreEntry(value: Record<string, unknown>, term: string): AiEntry {
+  return {
+    kind: String(value.kind ?? "word"),
+    headword: String(value.headword ?? term),
+    pinyin: value.pinyin ? String(value.pinyin) : undefined,
+    senses: (value.senses as AiSense[]) ?? [],
+    ...emptyExtras(),
+    confidence: Number(value.confidence ?? 0),
+    caveat: (value.caveat as AiEntry["caveat"]) ?? { en: "", zh: "" },
+  };
+}
+
+export function partialAiEntry(term: string, senses: AiSense[]): AiEntry {
+  return {
+    kind: "word",
+    headword: term,
+    senses,
+    ...emptyExtras(),
+    confidence: 0.9,
+    caveat: { en: "", zh: "" },
+  };
+}
+
+export async function requestAiCoreStream(
+  config: AiProviderConfig,
+  term: string,
+  direction: AiDirection,
+  onSenses: (senses: AiSense[]) => void,
+  timeout = 60000,
+): Promise<AiEntryResult> {
+  const system = direction === "zh" ? ZH_CORE_PROMPT : CORE_PROMPT;
+  try {
+    const { value, meta } = await requestJsonStream(
+      config,
+      system,
+      `Term: ${term}`,
+      timeout,
+      600,
+      (text) => {
+        const senses = partialSenses(text);
+        if (senses.length) onSenses(senses);
+      },
+    );
+    return { entry: buildCoreEntry(value, term), meta: { ...meta, phase: "core" } };
+  } catch {
+    return requestAiCore(config, term, direction, timeout);
+  }
 }
 
 export async function requestAiCore(
@@ -402,16 +659,7 @@ export async function requestAiCore(
     timeout,
     600,
   );
-  const entry: AiEntry = {
-    kind: String(value.kind ?? "word"),
-    headword: String(value.headword ?? term),
-    pinyin: value.pinyin ? String(value.pinyin) : undefined,
-    senses: (value.senses as AiSense[]) ?? [],
-    ...emptyExtras(),
-    confidence: Number(value.confidence ?? 0),
-    caveat: (value.caveat as AiEntry["caveat"]) ?? { en: "", zh: "" },
-  };
-  return { entry, meta: { ...meta, phase: "core" } };
+  return { entry: buildCoreEntry(value, term), meta: { ...meta, phase: "core" } };
 }
 
 export async function requestAiExtras(
