@@ -699,6 +699,7 @@ export const en = {
     savedCopy: "Saved copy",
     searchOffline: "Search the offline dictionary",
     offline: "Offline",
+    wordsInExample: "Words in this sentence",
   },
 } as const;
 

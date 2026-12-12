@@ -20,7 +20,8 @@ export function loadUiScale(): number {
 }
 
 export function applyUiScale(scale = loadUiScale()): void {
-  document.documentElement.style.fontSize = `${scale}%`;
+  // styles.css uses 112.5% (18px) as the design baseline; 100 must keep it.
+  document.documentElement.style.fontSize = `${(scale / 100) * 112.5}%`;
 }
 
 export function saveUiScale(scale: number): void {

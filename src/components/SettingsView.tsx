@@ -75,6 +75,8 @@ export function SettingsView({
             step={UI_SCALE_STEP}
             value={scale}
             aria-label={t("settings.textSizeTitle")}
+            aria-valuetext={`${scale}%`}
+            aria-describedby="text-size-help"
             onChange={(event) => {
               const value = Number(event.target.value);
               setScale(value);
@@ -83,6 +85,9 @@ export function SettingsView({
           />
           <output>{scale}%</output>
         </div>
+        <p id="text-size-help" className="settings-hint">
+          {t("settings.textSizeBody")}
+        </p>
       </section>
 
       <section className="settings-card">

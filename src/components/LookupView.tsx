@@ -75,6 +75,7 @@ export function LookupView({
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [moreBusy, setMoreBusy] = useState<number | null>(null);
+  const [status, setStatus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -84,12 +85,14 @@ export function LookupView({
       if (!active) return;
       setProvider(config);
       setError(null);
+      setStatus(t("ai.generating"));
       const cached = await cachedEntry(term, direction);
       if (cached && active) {
         setEntry(cached.entry);
         setMeta(cached.meta);
         setReused(cached.reused);
         setLoaded(true);
+        setStatus(t("ai.savedCopy"));
       }
       if (!config) {
         setLoaded(true);
@@ -112,8 +115,10 @@ export function LookupView({
         setEntry(result.entry);
         setMeta(result.meta);
         setReused(result.reused);
+        setStatus(t("ai.generated"));
       } catch (caught) {
         if (!active) return;
+        setStatus(t("ai.failed"));
         setError(
           isCorsFailure(caught)
             ? t("ai.corsError")
@@ -155,25 +160,34 @@ export function LookupView({
           }
           if (part.length < 3 || STOPWORDS.has(lower)) return part;
           return (
-            <button
-              type="button"
+            <span
               className="lookup-word"
               key={index}
               onClick={() => onOpenLookup(lower)}
             >
               {part}
-            </button>
+            </span>
           );
         });
     },
     [entry?.headword, term, onOpenLookup],
   );
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onBack();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onBack]);
+
   const speak = async () => {
     const text = entry?.headword ?? term;
     try {
-      if (isHan(text)) await speakChinese(text);
-      else await speakEnglish(text);
+      const result = isHan(text)
+        ? await speakChinese(text)
+        : await speakEnglish(text);
+      if (!result.ok) onToast(t("errors.speechFailed"), "error");
     } catch {
       onToast(t("errors.speechFailed"), "error");
     }
@@ -234,10 +248,13 @@ export function LookupView({
   }, [entry?.headword, term]);
 
   return (
-    <div className="page entry-page lookup-page">
+    <div className="page entry-page lookup-page" aria-busy={!loaded}>
       <button type="button" className="back-button" onClick={onBack}>
         <ArrowLeft size={18} aria-hidden="true" /> {t("common.back")}
       </button>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {status}
+      </p>
 
       <header className="entry-hero en-entry-hero">
         <h1 className={wordClass} lang={isHan(term) ? "zh-Hans" : "en"}>
@@ -404,6 +421,12 @@ export function LookupView({
                           ? renderEnglish(secondary)
                           : secondary}
                       </p>
+                      {primaryLang === "en" && entryLatin && (
+                        <ExampleWords
+                          text={primary}
+                          onOpenLookup={onOpenLookup}
+                        />
+                      )}
                     </li>
                   );
                 })}
@@ -559,6 +582,57 @@ function Extras({
           </div>
         </section>
       ))}
+    </>
+  );
+}
+
+function contentWords(text: string): string[] {
+  const seen = new Set<string>();
+  const words: string[] = [];
+  for (const raw of text.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []) {
+    const word = raw.replace(/'s$/, "");
+    if (STOPWORDS.has(word) || seen.has(word)) continue;
+    seen.add(word);
+    words.push(word);
+  }
+  return words;
+}
+
+function ExampleWords({
+  text,
+  onOpenLookup,
+}: {
+  text: string;
+  onOpenLookup: (term: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const words = contentWords(text);
+  if (!words.length) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="example-words"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {t("ai.wordsInExample")}
+      </button>
+      {open && (
+        <div className="form-chips example-word-list">
+          {words.map((word) => (
+            <button
+              type="button"
+              className="form-chip form-chip-button"
+              key={word}
+              onClick={() => onOpenLookup(word)}
+            >
+              {word}
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 }

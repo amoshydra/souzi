@@ -672,5 +672,6 @@ export const zhHant = {
     savedCopy: "已儲存的副本",
     searchOffline: "在離線詞典中查詢",
     offline: "離線",
+    wordsInExample: "句中的詞",
   },
 } satisfies DeepString<EnglishCatalog>;

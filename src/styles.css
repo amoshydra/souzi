@@ -16,6 +16,8 @@
   --vermilion-soft: #f6e2dc;
   --gold: #8a6224;
   --gold-soft: #f4ead7;
+  --warn: #8a6224;
+  --warn-soft: #f4ead7;
   --shadow: 0 24px 60px rgba(23, 33, 29, 0.1);
   --shadow-soft: 0 8px 24px rgba(23, 33, 29, 0.06);
   --radius-xl: 26px;
@@ -63,6 +65,8 @@
   --vermilion-soft: #3a211c;
   --gold: #d8b26b;
   --gold-soft: #332a1b;
+  --warn: #e0b978;
+  --warn-soft: #332a1b;
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
   --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
@@ -4765,8 +4769,8 @@ html:lang(zh) .en-match-kind {
 
 .lookup-badge-low {
   border-color: var(--warn, #a06a12);
-  color: #a06a12;
-  background: #fdf6e8;
+  color: var(--warn);
+  background: var(--warn-soft);
 }
 
 .lookup-word {
@@ -4925,8 +4929,8 @@ html:lang(zh) .en-match-kind {
 .ai-badge-low {
   font-size: 0.7rem;
   border: 1px solid var(--warn, #a06a12);
-  color: #a06a12;
-  background: #fdf6e8;
+  color: var(--warn);
+  background: var(--warn-soft);
   border-radius: 999px;
   padding: 0.15rem 0.55rem;
 }
@@ -4942,7 +4946,7 @@ html:lang(zh) .en-match-kind {
 
 .lookup-caveat p { margin: 0; }
 .lookup-caveat p + p { color: var(--muted); font-size: 0.8rem; margin-top: 0.15rem; }
-.lookup-caveat-warn { border-left-color: #a06a12; background: #fdf6e8; }
+.lookup-caveat-warn { border-left-color: var(--warn); background: var(--warn-soft); }
 
 .lookup-actions {
   margin-top: 0.9rem;
@@ -4956,4 +4960,56 @@ html:lang(zh) .en-match-kind {
   gap: 0.5rem;
   flex-wrap: wrap;
   margin-top: 0.75rem;
+}
+
+/* Accessibility refinements for the lookup view */
+.lookup-word {
+  text-decoration-thickness: 0.08em;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.example-words {
+  margin-top: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.example-words:hover,
+.example-words:focus-visible {
+  color: var(--jade);
+  text-decoration-color: var(--jade);
+}
+
+.example-word-list {
+  margin-top: 0.4rem;
+}
+
+.lookup-page .back-button,
+.lookup-page .form-chip {
+  min-height: 1.75rem;
+}
+
+.lookup-badge {
+  text-transform: none;
+  font-size: max(0.72rem, 11px);
+}
+
+.lookup-page .lookup-badge-low,
+.lookup-page .lookup-caveat-warn,
+.lookup-page .ai-badge-low {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: var(--warn);
+}
+
+.text-size-row input[type="range"] {
+  min-block-size: 44px;
 }
