@@ -11,6 +11,9 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 android {
     namespace = "com.amoshydra.souzi"
     compileSdk = rootProject.ext.compileSdkVersion
+    // AGP 9 defaults to build-tools 36.0.0 even with compileSdk 37, which would
+    // make Gradle try to download it. Pin the version the toolchain installs.
+    buildToolsVersion = rootProject.ext.buildToolsVersion
     defaultConfig {
         applicationId "com.amoshydra.souzi"
         minSdkVersion rootProject.ext.minSdkVersion

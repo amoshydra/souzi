@@ -17,6 +17,18 @@ buildscript {
 
 apply from: "variables.gradle"
 
+// AGP 9 defaults every module to build-tools 36.0.0 even with compileSdk 37.
+// Capacitor's own modules inherit that default, and we cannot edit node_modules,
+// so pin the installed build-tools for all Android modules here.
+subprojects {
+    plugins.withId('com.android.application') {
+        android.buildToolsVersion = rootProject.ext.buildToolsVersion
+    }
+    plugins.withId('com.android.library') {
+        android.buildToolsVersion = rootProject.ext.buildToolsVersion
+    }
+}
+
 allprojects {
     repositories {
         google()
