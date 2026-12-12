@@ -41,6 +41,7 @@ import { PendingPacksCard } from "./components/PendingPacksCard";
 import { SearchPage } from "./components/SearchPage";
 import { applyUiScale } from "./lib/ui-scale";
 import { loadAiProvider } from "./lib/ai-provider";
+import { lemmaCandidates } from "./lib/lemma";
 import { InstallView } from "./components/InstallView";
 import { SetupView } from "./components/SetupView";
 import { Logo } from "./components/Logo";
@@ -499,6 +500,18 @@ export default function App() {
     navigate({ name: "entry", kind: "en", id });
   };
 
+  const resolveLookupTerm = useCallback(
+    (term: string): string => {
+      if (!englishIndex) return term;
+      const normalized = term.trim().toLowerCase();
+      for (const candidate of lemmaCandidates(normalized)) {
+        if (englishIndex.words[candidate]?.length) return candidate;
+      }
+      return term.trim();
+    },
+    [englishIndex],
+  );
+
   const openEnglishWord = async (word: string) => {
     try {
       if (fullEnglishMeta) {
@@ -616,13 +629,16 @@ export default function App() {
 
   return (
     <div className="app">
-      <button
-        type="button"
+      <a
         className="skip-link"
-        onClick={() => mainRef.current?.focus()}
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
       >
         {t("a11y.skipToContent")}
-      </button>
+      </a>
       <header className="header">
         <div className="shell header-inner">
           <button
@@ -704,7 +720,9 @@ export default function App() {
               onOpenSimp={openSimp}
               onAbout={() => navigate({ name: "about" })}
               onOpenSettings={() => navigate({ name: "settings" })}
-              onOpenLookup={(term) => navigate({ name: "lookup", term })}
+              onOpenLookup={(term) =>
+                navigate({ name: "lookup", term: resolveLookupTerm(term) })
+              }
               onToast={showToast}
               homePrompt={
                 !packPromptDismissed && packPolicy.pending.length > 0 ? (
@@ -723,7 +741,9 @@ export default function App() {
             <LookupView
               term={route.term}
               onBack={handleBack}
-              onOpenLookup={(term) => navigate({ name: "lookup", term })}
+              onOpenLookup={(term) =>
+                navigate({ name: "lookup", term: resolveLookupTerm(term) })
+              }
               onOpenSettings={() => navigate({ name: "settings" })}
               onSearchOffline={(term) => {
                 try {
