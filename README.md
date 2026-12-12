@@ -37,10 +37,10 @@ All screenshots are from the mobile layout (390×844).
 
 ## What works
 
-- English→Chinese from a bundled 30,000-entry ECDICT core, including IPA, Chinese translations, exam tags, and English definitions.
+- English→Chinese from a bundled 30,000-entry ECDICT core, including IPA, Chinese translations, and English definitions. Meanings are grouped by part of speech, with specialist senses separated and English definitions kept in their own panel.
 - Chinese→English from a local CC-CEDICT import (`.txt.gz`, `.txt`, or `.zip`).
 - Look up by simplified/traditional characters, pinyin (with or without tones), or English.
-- Entry pages with pinyin, HSK level, classifiers, character breakdown, and text-to-speech.
+- Entry pages with pinyin, classifiers, character breakdown, and text-to-speech.
 - First-run setup: the bundled English→Chinese core installs automatically. The setup screen stays until the user chooses Continue or Skip, even across app restarts. Download runs inline in setup with progress and an editable Wi-Fi-only option; Continue opens the app while the download finishes. Settings has a dedicated Packs page for progress, retry, pause, and cancel.
 - Native CC-CEDICT download manager on Android with progress, pause/resume, retry, cancel, and a Wi-Fi-only option. Active downloads are monitored at app level so setup does not need to stay open; interrupted downloads can be retried.
 - Large, high-contrast interface designed for comfortable reading. Typography uses distinct heading, body, and label roles; inputs and buttons use the label style. Layout and type use rem/em units and follow the browser or device text-size setting. Border widths, corner radii, and shadows intentionally use fixed px for crisp hairlines.

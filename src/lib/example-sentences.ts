@@ -96,12 +96,15 @@ export function exchangeForms(exchange: string): string[] {
   const forms = new Set<string>();
 
   for (const part of exchange.split("/")) {
-    const pieces = part.split(":");
-    const value = pieces[1];
-    if (!value) continue;
+    const [kind, value] = part.split(":");
+    // `0:` and `1:` are lemma/base-form codes, not display forms. They also
+    // produce junk such as `1:d` that used to leak into the Forms panel.
+    if (!value || kind === "0" || kind === "1") continue;
     for (const raw of value.split(/\s+/)) {
       const form = raw.trim().toLowerCase();
-      if (form && form.length > 1) forms.add(form);
+      if (form && form.length > 1 && /^[a-z][a-z' -]*$/.test(form)) {
+        forms.add(form);
+      }
     }
   }
 

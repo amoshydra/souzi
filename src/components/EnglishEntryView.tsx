@@ -25,11 +25,17 @@ import {
   exampleSentencesFor,
   exchangeForms,
 } from "../lib/example-sentences";
+import {
+  buildEnglishSenseView,
+  englishSenseCopyText,
+  highlightParts,
+} from "../lib/english-senses";
 import { loadRelatedWords, relatedWordsFor } from "../lib/related";
 import { getRelatedPackMeta } from "../lib/related-pack";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { translateError } from "../i18n/errors";
 import { ExampleAttribution } from "./ExampleAttribution";
+import { EnglishSensePanel } from "./EnglishSensePanel";
 
 type RelatedSource = { source: string; license: string } | null;
 
@@ -107,12 +113,7 @@ export function EnglishEntryView({
 
   const handleCopy = async () => {
     if (!entry) return;
-    const text = [
-      `${entry.word}${entry.phonetic ? ` /${entry.phonetic}/` : ""}`,
-      ...entry.translations.map(
-        (translation, index) => `${index + 1}. ${translation}`,
-      ),
-    ].join("\n");
+    const text = englishSenseCopyText(entry, buildEnglishSenseView(entry));
 
     try {
       await navigator.clipboard.writeText(text);
@@ -206,6 +207,7 @@ export function EnglishEntryView({
       : entry.word.length > 14
         ? "entry-word entry-word-medium"
         : "entry-word";
+  const highlightForms = [entry.word, ...exchangeForms(entry.exchange)];
 
   return (
     <div className="page entry-page">
@@ -266,39 +268,12 @@ export function EnglishEntryView({
         </div>
       </header>
 
-      <section
-        className="panel definitions-panel"
-        aria-labelledby="chinese-meaning-heading"
-      >
-        <h2 className="panel-kicker" id="chinese-meaning-heading">
-          {t("entry.chineseMeaning")}
-        </h2>
-        {entry.translations.length > 0 ? (
-          <ol className="definition-list" lang="zh">
-            {entry.translations.map((translation, index) => (
-              <li key={`${translation}-${index}`}>{translation}</li>
-            ))}
-          </ol>
-        ) : (
-          <p className="muted">{t("entry.noMeaning")}</p>
-        )}
-      </section>
-
-      {entry.definitions.length > 0 && (
-        <section
-          className="panel english-definition-panel"
-          aria-labelledby="more-english-heading"
-        >
-          <h2 className="panel-kicker" id="more-english-heading">
-            {t("entry.moreInEnglish")}
-          </h2>
-          <ul lang="en">
-            {entry.definitions.map((definition, index) => (
-              <li key={`${definition}-${index}`}>{definition}</li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <EnglishSensePanel
+        key={entry.id}
+        entry={entry}
+        view={buildEnglishSenseView(entry)}
+        onOpenWord={onOpenWord}
+      />
 
       {exchangeForms(entry.exchange).length > 0 && (
         <section className="panel forms-panel" aria-labelledby="forms-heading">
@@ -332,7 +307,21 @@ export function EnglishEntryView({
             {examples.map((example, index) => (
               <li className="example-item" key={`${example.text}-${index}`}>
                 <p className="example-text" lang="en">
-                  {example.text}
+                  {highlightParts(example.text, highlightForms).map(
+                    (part, partIndex) =>
+                      part.match ? (
+                        <mark
+                          className="example-target"
+                          key={`${partIndex}-${part.text}`}
+                        >
+                          {part.text}
+                        </mark>
+                      ) : (
+                        <span key={`${partIndex}-${part.text}`}>
+                          {part.text}
+                        </span>
+                      ),
+                  )}
                 </p>
                 <p className="example-translation" lang="zh">
                   {example.translation}
