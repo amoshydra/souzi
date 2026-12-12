@@ -40,7 +40,10 @@ RUN yes | sdkmanager --licenses > /dev/null 2>&1 || true
 RUN sdkmanager --install \
     "platforms;${ANDROID_PLATFORM}" \
     "build-tools;${BUILD_TOOLS}" \
-    "platform-tools"
+    "platform-tools" \
+  # Some SDK archives extract as 0744, which leaves build-tools binaries
+  # unexecutable for the non-root build user.
+  && chmod -R a+rX "${ANDROID_HOME}"
 
 RUN if id -u 1000 > /dev/null 2>&1; then userdel -r "$(id -nu 1000)" 2>/dev/null || true; fi \
   && useradd --create-home --uid 1000 builder \
