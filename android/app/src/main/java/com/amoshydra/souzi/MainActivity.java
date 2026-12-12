@@ -2,6 +2,7 @@ package com.amoshydra.souzi;
 
 import android.content.res.Configuration;
 import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -12,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FullEnglishDictionaryPlugin.class);
         registerPlugin(SpeechPlugin.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         applyFontScale(getResources().getConfiguration().fontScale);
     }
 
