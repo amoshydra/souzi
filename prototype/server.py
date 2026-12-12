@@ -151,6 +151,16 @@ class Data:
                 word = (entry.get("word") or "").strip().lower()
                 if word:
                     self.core_words[word] = entry
+        self.english_words: list[tuple[int, str, str]] = []
+        for word, entry in self.core_words.items():
+            translations = entry.get("translations") or []
+            note = translations[0] if translations else ""
+            self.english_words.append((int(entry.get("frq") or 10**9), word, note))
+        self.english_words.sort()
+        self.hsk: dict[str, int] = {}
+        hsk_path = ROOT / "src/data/hsk30.json"
+        if hsk_path.exists():
+            self.hsk = json.loads(hsk_path.read_text())
         self.examples: dict[str, list] = {}
         pack = Path("/tmp/opencode/examples-v2.json.gz")
         if pack.exists():
@@ -186,6 +196,26 @@ class Data:
                     )
                     if len(out) >= 3:
                         return out
+        return out
+
+    def suggest(self, query: str, limit: int = 8) -> list[dict]:
+        query = query.strip().lower()
+        if not query:
+            return []
+        if re.search(r"[\u3400-\u9fff]", query):
+            out = [
+                {"term": word, "note": f"HSK {level}"}
+                for word, level in self.hsk.items()
+                if word.startswith(query)
+            ]
+            out.sort(key=lambda item: (item["note"], item["term"]))
+            return out[:limit]
+        out = []
+        for _, word, note in self.english_words:
+            if word.startswith(query) and word != query:
+                out.append({"term": word, "note": note[:28]})
+                if len(out) >= limit:
+                    break
         return out
 
     def static_entry(self, term: str, direction: str) -> dict | None:
@@ -231,6 +261,20 @@ class Data:
         }
 
 
+MORE_EN = """You extend an existing English-Chinese learner entry.
+Given a term and its existing examples, write NEW examples, 10 to 18 words long,
+in different everyday situations, without repeating the existing sentences.
+Return one JSON object: {"examples":[{"en":"sentence","zh":"translation"}]}
+Rules: 3 examples; the term appears in every sentence; Chinese is fully Chinese
+(quoted English allowed)."""
+
+MORE_ZH = """You extend an existing Chinese-English learner entry.
+Given a Chinese term and its existing examples, write NEW examples, 12 to 24
+characters long, in different everyday situations, without repeating existing
+sentences. Return one JSON object:
+{"examples":[{"zh":"中文例句","en":"English translation"}]}
+Rules: 3 examples; the term appears in every sentence; translations natural."""
+
 DATA = Data()
 
 
@@ -263,6 +307,10 @@ def main() -> int:
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if parsed.path == "/api/suggest":
+                query = (params.get("q") or [""])[0]
+                self.send_json(200, {"suggestions": DATA.suggest(query)})
+                return
             if parsed.path == "/api/static":
                 term = (params.get("term") or [""])[0]
                 direction = (params.get("direction") or ["en"])[0]
@@ -293,6 +341,43 @@ def main() -> int:
                         DATA.save()
                     reused = DATA.reused(term, direction, [])
                     self.send_json(200, {"entry": entry, "meta": meta, "reused": reused, "cached": False})
+                    return
+                if parsed.path == "/api/more":
+                    existing = [str(item) for item in payload.get("existing", []) if item]
+                    system = MORE_ZH if direction == "zh" else MORE_EN
+                    prompt = (
+                        f"Term: {term}\nExisting examples:\n"
+                        + "\n".join(f"- {item}" for item in existing[:8])
+                    )
+                    key2 = os.environ["LLM_API_KEY"]
+                    body = {
+                        "model": MODEL,
+                        "messages": [
+                            {"role": "system", "content": system},
+                            {"role": "user", "content": prompt},
+                        ],
+                        "temperature": 0.6,
+                        "max_tokens": 700,
+                        "response_format": {"type": "json_object"},
+                        "reasoning_effort": "off",
+                    }
+                    request = urllib.request.Request(
+                        f"{BASE}/chat/completions",
+                        data=json.dumps(body).encode(),
+                        headers={
+                            "Content-Type": "application/json",
+                            "Authorization": f"Bearer {key2}",
+                            "User-Agent": "souzi-prototype/1",
+                            "x-opencode-session": uuid.uuid4().hex,
+                        },
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(request, timeout=120) as response:
+                        payload2 = json.load(response)
+                    content = payload2["choices"][0]["message"]["content"]
+                    start, end = content.find("{"), content.rfind("}")
+                    examples = json.loads(content[start : end + 1]).get("examples", [])
+                    self.send_json(200, {"examples": examples})
                     return
                 if parsed.path == "/api/extras":
                     if record.get("extras"):

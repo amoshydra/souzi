@@ -32,6 +32,7 @@
     border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer;
   }
   .ghost.on { border-color: var(--warn); color: var(--warn); background: #fdf6e8; }
+  .ghost:disabled { opacity: .5; cursor: default; }
   main { padding: 16px; flex: 1; }
 
   /* home */
@@ -39,14 +40,30 @@
   .hero h1 { font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 0 0 4px; }
   .hero p { color: var(--muted); margin: 0; font-size: 14px; }
   .search { display: flex; gap: 8px; margin: 18px 0 10px; }
+  .search-wrap { position: relative; flex: 1; }
   .search input {
-    flex: 1; padding: 14px 16px; font: inherit; border-radius: 12px;
+    width: 100%; padding: 14px 16px; font: inherit; border-radius: 12px;
     border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   }
-  .search button {
+  .search input:focus { outline: 2px solid var(--jade-soft); border-color: var(--jade-2); }
+  .search > button {
     padding: 0 18px; border-radius: 12px; border: 0; background: var(--jade); color: #fff;
     font: inherit; font-weight: 600; cursor: pointer;
   }
+  .suggest {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(23, 33, 29, .12); overflow: hidden;
+  }
+  .suggest:empty { display: none; }
+  .suggest button {
+    display: flex; justify-content: space-between; gap: 10px; align-items: baseline;
+    width: 100%; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line);
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .suggest button:last-child { border-bottom: 0; }
+  .suggest button.active, .suggest button:hover { background: var(--jade-soft); }
+  .suggest small { color: var(--muted); font-size: 12px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .chip {
     border: 1px solid var(--line); background: var(--surface); color: var(--ink);
@@ -95,6 +112,7 @@
   .examples { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
   .examples li { padding-left: 12px; border-left: 2px solid var(--line); }
   .examples .zh-line { color: var(--muted); display: block; margin-top: 2px; }
+  .examples .en-line { display: block; }
   mark { background: var(--jade-soft); color: inherit; border-radius: 3px; padding: 0 2px; }
   .wlink {
     all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong);
@@ -102,6 +120,9 @@
   }
   .wlink:hover, .wlink:focus-visible { color: var(--jade); border-bottom-color: var(--jade); }
   .wlink.mark { background: var(--jade-soft); border-bottom-color: transparent; border-radius: 3px; padding: 0 2px; }
+
+  .more-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .more-row small { color: var(--muted); font-size: 12px; }
 
   .section { margin-top: 22px; }
   .section h3 {
@@ -130,9 +151,9 @@
     background-size: 400% 100%; animation: shimmer 1.4s ease infinite; border-radius: 6px;
   }
   @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
-  .sk-word { width: 46%; height: 38px; margin-bottom: 12px; }
   .sk-line { height: 13px; margin: 8px 0; }
   .sk-line.w70 { width: 70%; } .sk-line.w45 { width: 45%; } .sk-line.w88 { width: 88%; }
+  .sk-chip { display: inline-block; width: 92px; height: 26px; border-radius: 999px; margin: 0 6px 6px 0; }
   .pending { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--jade-2); animation: pulse 1s infinite alternate; }
   @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
@@ -159,6 +180,8 @@ const state = {
   stack: [],
   recents: JSON.parse(localStorage.getItem("souzi-proto-recents") || "[]")
 };
+let current = null;
+
 offlineToggle.addEventListener("click", () => {
   state.offline = !state.offline;
   offlineToggle.classList.toggle("on", state.offline);
@@ -167,7 +190,7 @@ offlineToggle.addEventListener("click", () => {
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hasHan = (s) => /[\u3400-\u9fff]/.test(s);
-const direction = (term) => (hasHan(term) ? "zh" : "en");
+const directionOf = (term) => (hasHan(term) ? "zh" : "en");
 
 const STOPWORDS = new Set(("a an the and or but if then than that this these those of to in on at by for with from as is are was were be been being do does did have has had will would can could should may might must not no nor so very too also just only out up down over under again more most some any all each every other such own same both few many much i you he she it we they me him her us them my your his its our their").split(" "));
 
@@ -184,6 +207,12 @@ function highlight(term, text) {
   }).join("");
 }
 
+function bindWordLinks(root = view) {
+  root.querySelectorAll(".wlink[data-term], .pills [data-term]").forEach((button) => {
+    button.addEventListener("click", () => open(button.dataset.term));
+  });
+}
+
 function pushRecent(term) {
   state.recents = [term, ...state.recents.filter((item) => item !== term)].slice(0, 8);
   localStorage.setItem("souzi-proto-recents", JSON.stringify(state.recents));
@@ -197,10 +226,13 @@ function home() {
       <p>The entry is written for you, right now — senses, examples, collocations, the lot.</p>
     </section>
     <form class="search" id="searchForm">
-      <input id="term" placeholder="English or 中文…" autocomplete="off" autofocus>
+      <div class="search-wrap">
+        <input id="term" placeholder="English or 中文…" autocomplete="off" autofocus>
+        <div class="suggest" id="suggest"></div>
+      </div>
       <button type="submit">Look up</button>
     </form>
-    <div class="chips" id="samples">
+    <div class="chips">
       ${["serendipity","labubu","run","ubiquitous","打卡","内卷"].map((w) => `<button class="chip" data-term="${w}">${w}</button>`).join("")}
     </div>
     ${state.recents.length ? `
@@ -213,12 +245,66 @@ function home() {
   `;
   document.getElementById("searchForm").addEventListener("submit", (event) => {
     event.preventDefault();
-    const term = document.getElementById("term").value.trim();
+    const input = document.getElementById("term");
+    const active = document.querySelector(".suggest button.active");
+    const term = (active?.dataset.term || input.value).trim();
     if (term) open(term);
   });
   view.querySelectorAll("[data-term]").forEach((button) => {
     button.addEventListener("click", () => open(button.dataset.term));
   });
+  attachAutocomplete();
+}
+
+let suggestTimer = null;
+let suggestIndex = -1;
+function attachAutocomplete() {
+  const input = document.getElementById("term");
+  const panel = document.getElementById("suggest");
+  let items = [];
+  const close = () => { panel.innerHTML = ""; items = []; suggestIndex = -1; };
+  const choose = (term) => { input.value = term; close(); open(term); };
+  input.addEventListener("input", () => {
+    clearTimeout(suggestTimer);
+    const query = input.value.trim();
+    if (!query) { close(); return; }
+    suggestTimer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/suggest?q=${encodeURIComponent(query)}`);
+        const data = await response.json();
+        items = (data.suggestions || []).slice(0, 8);
+        suggestIndex = -1;
+        panel.innerHTML = items.map((item, index) =>
+          `<button type="button" data-term="${esc(item.term)}" data-index="${index}">
+             <span>${esc(item.term)}</span><small>${esc(item.note || "")}</small>
+           </button>`).join("");
+        panel.querySelectorAll("button").forEach((button) => {
+          button.addEventListener("mousedown", (event) => {
+            event.preventDefault();
+            choose(button.dataset.term);
+          });
+        });
+      } catch { close(); }
+    }, 140);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (!items.length) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      suggestIndex = event.key === "ArrowDown"
+        ? (suggestIndex + 1) % items.length
+        : (suggestIndex - 1 + items.length) % items.length;
+      panel.querySelectorAll("button").forEach((button, index) => {
+        button.classList.toggle("active", index === suggestIndex);
+      });
+    } else if (event.key === "Enter" && suggestIndex >= 0) {
+      event.preventDefault();
+      choose(items[suggestIndex].term);
+    } else if (event.key === "Escape") {
+      close();
+    }
+  });
+  input.addEventListener("blur", () => setTimeout(close, 120));
 }
 
 function open(term) {
@@ -227,10 +313,10 @@ function open(term) {
   renderEntry(term);
 }
 
-function skeleton(term) {
+function headerSkeleton(term) {
   return `
     <div class="entry-head">
-      <div class="shimmer sk-word"></div>
+      <div class="word-row"><h1>${esc(term)}</h1></div>
       <div class="badges"><span class="badge ai">generating</span></div>
     </div>
     <section class="sense">
@@ -239,15 +325,15 @@ function skeleton(term) {
       <div class="shimmer sk-line w70"></div>
       <div class="shimmer sk-line w88"></div>
     </section>
-    <p class="pending"><span class="dot"></span> Writing “${esc(term)}”…</p>
+    <p class="pending"><span class="dot"></span> Writing the entry…</p>
   `;
 }
 
 async function renderEntry(term) {
-  const dir = direction(term);
+  const dir = directionOf(term);
   view.innerHTML = `
     <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
-    ${skeleton(term)}
+    ${headerSkeleton(term)}
   `;
   document.getElementById("back").addEventListener("click", () => {
     state.stack.pop();
@@ -287,7 +373,8 @@ async function renderEntry(term) {
     const core = await coreResponse.json();
     if (!coreResponse.ok) throw new Error(core.error || coreResponse.status);
     const coreMs = Math.round(performance.now() - started);
-    paint(core.entry, { ms: coreMs, meta: core.meta, reused: core.reused || [], cached: core.cached }, "extras");
+    paint(core.entry, { ms: coreMs, meta: core.meta, reused: core.reused || [], cached: core.cached }, core.cached ? null : "extras");
+    if (core.cached) return;
 
     const extrasStart = performance.now();
     const extrasResponse = await fetch("/api/extras", {
@@ -296,8 +383,7 @@ async function renderEntry(term) {
     });
     const extras = await extrasResponse.json();
     if (!extrasResponse.ok) throw new Error(extras.error || extrasResponse.status);
-    const extrasMs = Math.round(performance.now() - extrasStart);
-    applyExtras(extras.extras, extrasMs, term, dir, core.entry);
+    applyExtras(extras.extras, Math.round(performance.now() - extrasStart), term, dir);
   } catch (error) {
     view.innerHTML = `
       <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
@@ -308,16 +394,18 @@ async function renderEntry(term) {
   }
 }
 
-let currentExtrasTarget = null;
 function paint(entry, info, extrasState) {
-  const dir = direction(entry.headword || "");
+  const dir = directionOf(entry.headword || "");
   const low = entry.confidence != null && entry.confidence < 0.4;
   const caveat = entry.caveat && (entry.caveat.zh || entry.caveat.en) ? entry.caveat : null;
   const senses = (entry.senses || []).map((sense) => {
     const examples = (sense.examples || []).length
-      ? `<ul class="examples">${sense.examples.map((example) => `
-          <li><span>${highlight(entry.headword, example[dir === "zh" ? "zh" : "en"])}</span>
-          <span class="zh-line">${esc(example[dir === "zh" ? "en" : "zh"])}</span></li>`).join("")}</ul>`
+      ? `<ul class="examples">${sense.examples.map((example) => {
+          const primary = dir === "zh" ? example.zh : example.en;
+          const secondary = dir === "zh" ? example.en : example.zh;
+          return `<li><span class="en-line" ${dir === "zh" ? 'lang="zh-Hans"' : 'lang="en"'}>${highlight(entry.headword, primary)}</span>
+            <span class="zh-line" ${dir === "zh" ? 'lang="en"' : 'lang="zh-Hans"'}>${esc(secondary)}</span></li>`;
+        }).join("")}</ul>`
       : "";
     return `<section class="sense">
       <div class="sense-head">
@@ -339,6 +427,17 @@ function paint(entry, info, extrasState) {
       </ul>
     </section>` : "";
 
+  const extrasSkeleton = `
+    <section class="section">
+      <h3>Collocations &amp; usage</h3>
+      <div class="pills">
+        <span class="shimmer sk-chip"></span><span class="shimmer sk-chip"></span><span class="shimmer sk-chip"></span>
+        <span class="shimmer sk-chip"></span><span class="shimmer sk-chip"></span>
+      </div>
+      <div class="shimmer sk-line w70" style="margin-top:12px"></div>
+      <p class="pending" style="margin-top:10px"><span class="dot"></span> Adding collocations, synonyms and phrases…</p>
+    </section>`;
+
   view.innerHTML = `
     <button class="ghost" id="back" style="margin-bottom:10px">← Back</button>
     <div class="entry-head">
@@ -352,20 +451,16 @@ function paint(entry, info, extrasState) {
         ${entry.kind && entry.kind !== "word" ? `<span class="badge">${esc(entry.kind)}</span>` : ""}
         ${entry.confidence != null ? `<span class="badge ${low ? "low" : ""}">confidence ${Math.round(entry.confidence * 100)}%</span>` : ""}
         ${info.cached ? `<span class="badge">cached</span>` : ""}
+        ${info.offline ? "" : `<span class="badge">${extrasState === "extras" ? "extras loading" : "complete"}</span>`}
       </div>
       ${caveat ? `<div class="caveat ${low ? "" : "note"}"><p lang="zh-Hans">${esc(caveat.zh)}</p><p lang="en">${esc(caveat.en)}</p></div>` : ""}
     </div>
     ${senses}
-    ${entry.offline && entry.examples?.length ? `
-      <section class="section"><h3>Examples</h3>
-        <ul class="examples">${entry.examples.map((example) => `
-          <li><span>${highlight(entry.headword, example.en)}</span>
-          <span class="zh-line">${esc(example.zh)}</span></li>`).join("")}</ul>
-      </section>` : ""}
-    <div id="extras">
-      ${extrasState === "extras" ? `<section class="section"><h3>Collocations &amp; usage</h3>
-        <p class="pending"><span class="dot"></span> Adding collocations, synonyms and phrases…</p></section>` : ""}
-    </div>
+    ${entry.offline ? "" : `<div class="more-row">
+      <button class="ghost" id="more">More examples</button>
+      <small>3 longer sentences, different situations</small>
+    </div>`}
+    <div id="extras">${extrasState === "extras" ? extrasSkeleton : ""}</div>
     ${reused}
     <div class="meta" id="meta">
       ${entry.offline ? `<span>Bundled dictionary · no model call</span>` : `<span id="timing">core ${info.ms ?? info.meta?.ms ?? "?"} ms</span><span>${esc(info.meta?.model || "")}</span>`}
@@ -373,19 +468,45 @@ function paint(entry, info, extrasState) {
       <button id="again">Regenerate</button>
     </div>
   `;
+
+  current = { entry, info, dir, extras: null, extrasMs: null, extrasState };
+
   document.getElementById("back").addEventListener("click", () => {
     state.stack.pop();
     const previous = state.stack[state.stack.length - 1];
     if (previous) renderEntry(previous); else home();
   });
   document.getElementById("again").addEventListener("click", () => renderEntry(entry.headword));
-  currentExtrasTarget = { term: entry.headword, dir, entry, coreMs: info.ms ?? info.meta?.ms };
-  view.querySelectorAll(".examples .wlink[data-term]").forEach((button) => {
-    button.addEventListener("click", () => open(button.dataset.term));
-  });
+  const more = document.getElementById("more");
+  if (more) more.addEventListener("click", () => void moreExamples());
+  bindWordLinks();
 }
 
-function applyExtras(extras, ms, term, dir, core) {
+async function moreExamples() {
+  if (!current) return;
+  const button = document.getElementById("more");
+  if (button) { button.disabled = true; button.textContent = "Writing more…"; }
+  const { entry, dir } = current;
+  const existing = entry.senses.flatMap((sense) =>
+    sense.examples.map((example) => (dir === "zh" ? example.zh : example.en)));
+  try {
+    const response = await fetch("/api/more", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ term: entry.headword, direction: dir, existing })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || response.status);
+    if (!entry.senses.length) return;
+    entry.senses[0].examples = [...entry.senses[0].examples, ...data.examples];
+    paint(entry, current.info, current.extras ? null : current.extrasState);
+    if (current.extras) applyExtras(current.extras, current.extrasMs, entry.headword, dir);
+  } catch (error) {
+    if (button) { button.disabled = false; button.textContent = "More examples"; }
+    alert(error.message);
+  }
+}
+
+function applyExtras(extras, ms, term, dir) {
   const host = document.getElementById("extras");
   if (!host) return;
   const groups = [
@@ -406,9 +527,20 @@ function applyExtras(extras, ms, term, dir, core) {
   host.querySelectorAll("[data-term]").forEach((button) => {
     button.addEventListener("click", () => open(button.dataset.term));
   });
+  if (current) {
+    current.extras = extras;
+    current.extrasMs = ms;
+    current.extrasState = null;
+  }
   const timing = document.getElementById("timing");
-  if (timing && currentExtrasTarget?.coreMs) {
-    timing.textContent = `core ${currentExtrasTarget.coreMs} ms · extras ${ms} ms`;
+  if (timing && current?.info?.ms) {
+    timing.textContent = `core ${current.info.ms} ms · extras ${ms} ms`;
+  }
+  const badges = document.querySelector(".badges");
+  if (badges) {
+    [...badges.querySelectorAll(".badge")].forEach((badge) => {
+      if (badge.textContent === "extras loading") badge.textContent = "complete";
+    });
   }
 }
 

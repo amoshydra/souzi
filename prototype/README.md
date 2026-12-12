@@ -14,7 +14,12 @@ The key stays on the machine; the browser never sees it.
 
 ## What it demonstrates
 
-- **Search → generation.** Any term opens an entry written on the spot.
+- **Search → generation.** Any term opens an entry written on the spot, with the
+  typed word visible immediately and a skeleton underneath.
+- **Autocomplete.** Prefix suggestions from the bundled dictionary (English,
+  frequency-ranked) and HSK words (Chinese), keyboard navigable.
+- **Loading states.** The headword appears before the request finishes; a
+  structured skeleton covers the extras pass.
 - **Core first, extras second.** Senses and examples render in ~4 s; collocations,
   synonyms, antonyms, phrases and the learner tip follow behind them.
 - **Every word is a door.** Click any content word inside an example, or any chip
@@ -24,6 +29,8 @@ The key stays on the machine; the browser never sees it.
 - **Offline mode is a fallback, not a second product.** With the toggle on, the
   bundled dictionary is shown and labelled `offline copy`; missing words explain
   that generation is off.
+- **More examples.** One tap asks for three longer sentences in new situations,
+  appended to the dominant sense.
 - **Provenance and cost are visible.** Model, core/extras timings, confidence,
   cache hits, and a regenerate action live in the footer.
 
