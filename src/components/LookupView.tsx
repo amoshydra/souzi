@@ -242,8 +242,13 @@ export function LookupView({
 
   const wordClass = useMemo(() => {
     const headword = entry?.headword ?? term;
-    if (headword.length > 14) return "entry-word entry-word-long";
-    if (headword.length > 10) return "entry-word entry-word-medium";
+    if (isHan(headword)) {
+      if (headword.length > 8) return "entry-hanzi entry-hanzi-long";
+      if (headword.length > 4) return "entry-hanzi entry-hanzi-medium";
+      return "entry-hanzi";
+    }
+    if (headword.length > 24) return "entry-word entry-word-long";
+    if (headword.length > 14) return "entry-word entry-word-medium";
     return "entry-word";
   }, [entry?.headword, term]);
 
@@ -256,13 +261,13 @@ export function LookupView({
         {status}
       </p>
 
-      <header className="entry-hero en-entry-hero">
+      <header className="entry-hero">
         <h1 className={wordClass} lang={isHan(term) ? "zh-Hans" : "en"}>
           {entry?.headword ?? term}
         </h1>
         {entry?.pinyin && (
-          <div className="entry-phonetic" lang="zh-Latn">
-            {entry.pinyin}
+          <div className="entry-meta">
+            <span className="entry-pinyin" lang="zh-Latn">{entry.pinyin}</span>
           </div>
         )}
         <div className="lookup-badges">
@@ -286,8 +291,12 @@ export function LookupView({
         </div>
         {entry?.caveat && (entry.caveat.zh || entry.caveat.en) && (
           <div className={`lookup-caveat ${(entry.confidence ?? 1) < 0.4 ? "lookup-caveat-warn" : ""}`}>
-            <p lang="zh-Hans">{entry.caveat.zh}</p>
-            {entry.caveat.en && <p lang="en">{entry.caveat.en}</p>}
+            <p lang={primaryLang === "en" ? "en" : "zh-Hans"}>
+              {primaryLang === "en" ? entry.caveat.en || entry.caveat.zh : entry.caveat.zh || entry.caveat.en}
+            </p>
+            <p lang={secondaryLang === "en" ? "en" : "zh-Hans"}>
+              {secondaryLang === "en" ? entry.caveat.en : entry.caveat.zh}
+            </p>
           </div>
         )}
         {entry && (
@@ -421,9 +430,9 @@ export function LookupView({
                           ? renderEnglish(secondary)
                           : secondary}
                       </p>
-                      {primaryLang === "en" && entryLatin && (
+                      {primaryLang === "en" && (
                         <ExampleWords
-                          text={primary}
+                          text={entryLatin ? primary : secondary}
                           onOpenLookup={onOpenLookup}
                         />
                       )}
@@ -434,7 +443,7 @@ export function LookupView({
               {provider && (
                 <button
                   type="button"
-                  className="button button-secondary button-small lookup-more"
+                  className="sense-more lookup-more"
                   onClick={() => void more(senseIndex)}
                   disabled={moreBusy !== null}
                 >
@@ -568,6 +577,8 @@ function Extras({
           <div className="form-chips">
             {group.items.map((item) => {
               const word = item.split(" · ")[0].split(" — ")[0];
+              const [main, ...rest] = item.split(" · ");
+              const gloss = rest.join(" · ");
               return (
                 <button
                   type="button"
@@ -575,7 +586,8 @@ function Extras({
                   key={item}
                   onClick={() => onOpenLookup(word)}
                 >
-                  {item}
+                  <span className="chip-main">{main}</span>
+                  {gloss && <span className="chip-gloss">{gloss}</span>}
                 </button>
               );
             })}

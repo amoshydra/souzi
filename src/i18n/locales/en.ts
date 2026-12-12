@@ -669,7 +669,7 @@ export const en = {
     failed: "Couldn't look that up.",
     corsError: "Couldn't reach the provider. Check the address, your connection, or try the Android app.",
     notConfigured: "Online lookup isn't set up yet.",
-    extrasPending: "Extras are still generating…",
+    extrasPending: "Adding examples, collocations and related words…",
     reused: "Also seen in other entries",
     reusedFrom: "from {{word}}",
     regenerate: "Look up again",

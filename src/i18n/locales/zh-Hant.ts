@@ -642,7 +642,7 @@ export const zhHant = {
     failed: "查不到這個詞條。",
     corsError: "無法連線服務商。請檢查位址和網路，或改用 Android 應用程式。",
     notConfigured: "還沒有開啟線上查詢。",
-    extrasPending: "擴充內容產生中…",
+    extrasPending: "正在補充例句、搭配和相關詞…",
     reused: "其他詞條裡也出現過",
     reusedFrom: "來自 {{word}}",
     regenerate: "重新查詢",

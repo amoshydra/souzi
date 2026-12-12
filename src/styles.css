@@ -5013,3 +5013,99 @@ html:lang(zh) .en-match-kind {
 .text-size-row input[type="range"] {
   min-block-size: 44px;
 }
+
+/* Visual rhythm and reading fixes for the lookup page */
+.lookup-page > .panel {
+  margin-top: 0.75rem;
+}
+
+.lookup-page .form-chips {
+  gap: 0.5rem;
+}
+
+.lookup-page .form-chip {
+  border-radius: var(--radius-sm);
+  text-align: left;
+  line-height: 1.4;
+  padding: 0.3rem 0.65rem;
+}
+
+.chip-main {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.chip-gloss {
+  color: var(--muted);
+  font-weight: 500;
+  margin-left: 0.35rem;
+}
+
+.lookup-sense-head {
+  display: block;
+  margin: 0 0 0.75rem;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.lookup-pos {
+  margin-right: 0.45rem;
+}
+
+.lookup-gloss {
+  font-weight: 600;
+}
+
+.lookup-gloss-sub {
+  display: block;
+  margin-top: 0.15rem;
+  line-height: 1.45;
+}
+
+.lookup-word {
+  text-decoration: none;
+}
+
+.lookup-word:hover,
+.lookup-word:focus-visible {
+  color: var(--jade);
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-decoration-color: var(--jade);
+}
+
+.example-words {
+  font-size: var(--type-label-small-size);
+  min-height: 2rem;
+}
+
+.lookup-caveat {
+  font-size: var(--type-body-small-size);
+  border-radius: var(--radius-sm);
+}
+
+.lookup-caveat p + p {
+  font-size: var(--type-label-small-size);
+}
+
+.lookup-note {
+  font-size: var(--type-body-small-size);
+  border-radius: var(--radius-sm);
+}
+
+.lookup-empty h2 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+  margin: 0 0 0.35rem;
+}
+
+.lookup-empty-actions .button {
+  flex: 1 1 12rem;
+}
+
+.lookup-more {
+  margin-top: 0.5rem;
+}

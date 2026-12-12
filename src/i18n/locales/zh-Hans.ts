@@ -642,7 +642,7 @@ export const zhHans = {
     failed: "没能查到这个词条。",
     corsError: "无法连接服务商。请检查地址和网络，或改用 Android 应用。",
     notConfigured: "还没有开启在线查询。",
-    extrasPending: "扩展内容生成中…",
+    extrasPending: "正在补充例句、搭配和相关词…",
     reused: "其他词条里也出现过",
     reusedFrom: "来自 {{word}}",
     regenerate: "重新查询",
