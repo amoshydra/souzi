@@ -4930,3 +4930,30 @@ html:lang(zh) .en-match-kind {
   border-radius: 999px;
   padding: 0.15rem 0.55rem;
 }
+
+.lookup-caveat {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--jade-2);
+  background: var(--jade-soft);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.lookup-caveat p { margin: 0; }
+.lookup-caveat p + p { color: var(--muted); font-size: 0.8rem; margin-top: 0.15rem; }
+.lookup-caveat-warn { border-left-color: #a06a12; background: #fdf6e8; }
+
+.lookup-actions {
+  margin-top: 0.9rem;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lookup-empty-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}

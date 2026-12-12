@@ -640,7 +640,7 @@ export const zhHans = {
     byModel: "由 {{model}} 提供",
     disclaimer: "由 AI 撰写，重要内容请再核对一下。",
     failed: "没能查到这个词条。",
-    corsError: "服务商不允许从浏览器发起请求。可以改用 Android 应用，或换一个允许浏览器连接的服务商。",
+    corsError: "无法连接服务商。请检查地址和网络，或改用 Android 应用。",
     notConfigured: "还没有开启在线查询。",
     extrasPending: "扩展内容生成中…",
     reused: "其他词条里也出现过",
@@ -669,5 +669,8 @@ export const zhHans = {
 
     adding: "正在添加…",
     mayBeWrong: "这个词条可能不准确。",
+    savedCopy: "已保存的副本",
+    searchOffline: "在离线词典中查询",
+    offline: "离线",
   },
 } satisfies DeepString<EnglishCatalog>;

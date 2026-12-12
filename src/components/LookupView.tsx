@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeft, Copy, Loader2, RefreshCw, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   hydrateAiProvider,
@@ -18,6 +18,8 @@ import {
   reportEntry,
 } from "../lib/ai-entry-service";
 import type { ReusedExample } from "../lib/db";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { speakChinese, speakEnglish } from "../lib/speech";
 
 const STOPWORDS = new Set(
   "a an the and or but if then than that this these those of to in on at by for with from as is are was were be been being do does did have has had will would can could should may might must not no nor so very too also just only out up down over under again more most some any all each every other such own same both few many much i you he she it we they me him her us them my your his its our their".split(
@@ -41,20 +43,27 @@ function highlightWord(term: string, part: string): boolean {
   );
 }
 
+function entryTitle(term: string): string {
+  return term;
+}
+
 export function LookupView({
   term,
   onBack,
   onOpenLookup,
   onOpenSettings,
+  onSearchOffline,
   onToast,
 }: {
   term: string;
   onBack: () => void;
   onOpenLookup: (term: string) => void;
   onOpenSettings: () => void;
+  onSearchOffline: (term: string) => void;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
   const { t, i18n } = useTranslation();
+  useDocumentTitle(entryTitle(term));
   const direction: AiDirection = isHan(term) ? "zh" : "en";
   const zhLocale = i18n.language.startsWith("zh");
 
@@ -74,10 +83,6 @@ export function LookupView({
       const config = loadAiProvider();
       if (!active) return;
       setProvider(config);
-      if (!config) {
-        setLoaded(true);
-        return;
-      }
       setError(null);
       const cached = await cachedEntry(term, direction);
       if (cached && active) {
@@ -85,6 +90,10 @@ export function LookupView({
         setMeta(cached.meta);
         setReused(cached.reused);
         setLoaded(true);
+      }
+      if (!config) {
+        setLoaded(true);
+        return;
       }
       try {
         if (!cached) setExtrasLoading(true);
@@ -160,6 +169,26 @@ export function LookupView({
     [entry?.headword, term, onOpenLookup],
   );
 
+  const speak = async () => {
+    const text = entry?.headword ?? term;
+    try {
+      if (isHan(text)) await speakChinese(text);
+      else await speakEnglish(text);
+    } catch {
+      onToast(t("errors.speechFailed"), "error");
+    }
+  };
+
+  const copy = async () => {
+    const text = entry?.headword ?? term;
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast(t("entry.copied"));
+    } catch {
+      onToast(t("entry.copyFailed"), "error");
+    }
+  };
+
   const regenerate = async () => {
     if (!provider) return;
     setError(null);
@@ -220,28 +249,72 @@ export function LookupView({
           </div>
         )}
         <div className="lookup-badges">
-          <span className="lookup-badge lookup-badge-live">
-            {entry ? t("ai.generated") : t("ai.generating")}
+          <span className={`lookup-badge ${error ? "lookup-badge-low" : "lookup-badge-live"}`}>
+            {error
+              ? t("ai.failed")
+              : entry
+                ? t("ai.generated")
+                : provider
+                  ? t("ai.generating")
+                  : t("ai.offline")}
           </span>
+          {!provider && entry && (
+            <span className="lookup-badge">{t("ai.savedCopy")}</span>
+          )}
           {entry && (entry.confidence ?? 1) < 0.4 && (
             <span className="lookup-badge lookup-badge-low">
               {t("ai.mayBeWrong")}
             </span>
           )}
         </div>
+        {entry?.caveat && (entry.caveat.zh || entry.caveat.en) && (
+          <div className={`lookup-caveat ${(entry.confidence ?? 1) < 0.4 ? "lookup-caveat-warn" : ""}`}>
+            <p lang="zh-Hans">{entry.caveat.zh}</p>
+            {entry.caveat.en && <p lang="en">{entry.caveat.en}</p>}
+          </div>
+        )}
+        {entry && (
+          <div className="entry-actions lookup-actions">
+            <button
+              type="button"
+              className="button button-secondary entry-action"
+              onClick={() => void speak()}
+            >
+              <Volume2 size={18} aria-hidden="true" />
+              <span>{t("entry.listen")}</span>
+            </button>
+            <button
+              type="button"
+              className="button button-secondary entry-action"
+              onClick={() => void copy()}
+            >
+              <Copy size={18} aria-hidden="true" />
+              <span>{t("entry.copy")}</span>
+            </button>
+          </div>
+        )}
       </header>
 
-      {!provider && loaded && (
+      {!provider && loaded && !entry && (
         <section className="panel lookup-empty">
           <h2 className="panel-kicker">{t("ai.notConfigured")}</h2>
           <p>{t("ai.bannerBody")}</p>
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={onOpenSettings}
-          >
-            {t("ai.openSettings")}
-          </button>
+          <div className="lookup-empty-actions">
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={onOpenSettings}
+            >
+              {t("ai.openSettings")}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => onSearchOffline(term)}
+            >
+              {t("ai.searchOffline")}
+            </button>
+          </div>
         </section>
       )}
 
@@ -260,13 +333,22 @@ export function LookupView({
       {error && (
         <section className="panel lookup-empty" role="alert">
           <p>{error}</p>
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => void regenerate()}
-          >
-            <RefreshCw size={16} aria-hidden="true" /> {t("ai.retry")}
-          </button>
+          <div className="lookup-empty-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => void regenerate()}
+            >
+              <RefreshCw size={16} aria-hidden="true" /> {t("ai.retry")}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => onSearchOffline(term)}
+            >
+              {t("ai.searchOffline")}
+            </button>
+          </div>
         </section>
       )}
 

@@ -640,7 +640,7 @@ export const zhHant = {
     byModel: "由 {{model}} 提供",
     disclaimer: "由 AI 撰寫，重要內容請再核對一下。",
     failed: "查不到這個詞條。",
-    corsError: "服務商不允許從瀏覽器發起請求。可以改用 Android 應用程式，或換一個允許瀏覽器連線的服務商。",
+    corsError: "無法連線服務商。請檢查位址和網路，或改用 Android 應用程式。",
     notConfigured: "還沒有開啟線上查詢。",
     extrasPending: "擴充內容產生中…",
     reused: "其他詞條裡也出現過",
@@ -669,5 +669,8 @@ export const zhHant = {
 
     adding: "正在新增…",
     mayBeWrong: "這個詞條可能不準確。",
+    savedCopy: "已儲存的副本",
+    searchOffline: "在離線詞典中查詢",
+    offline: "離線",
   },
 } satisfies DeepString<EnglishCatalog>;

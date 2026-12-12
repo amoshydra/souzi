@@ -724,6 +724,14 @@ export default function App() {
               onBack={handleBack}
               onOpenLookup={(term) => navigate({ name: "lookup", term })}
               onOpenSettings={() => navigate({ name: "settings" })}
+              onSearchOffline={(term) => {
+                try {
+                  sessionStorage.setItem("souzi-query", term);
+                } catch {
+                  // storage unavailable
+                }
+                navigate({ name: "search" });
+              }}
               onToast={showToast}
             />
           ) : route.name === "entry" ? (

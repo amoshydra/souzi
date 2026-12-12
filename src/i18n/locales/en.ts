@@ -667,7 +667,7 @@ export const en = {
     byModel: "by {{model}}",
     disclaimer: "Written by AI. Check anything important.",
     failed: "Couldn't look that up.",
-    corsError: "This provider didn't allow the request from a web browser. Try the Android app, or choose a provider that allows web apps to connect.",
+    corsError: "Couldn't reach the provider. Check the address, your connection, or try the Android app.",
     notConfigured: "Online lookup isn't set up yet.",
     extrasPending: "Extras are still generating…",
     reused: "Also seen in other entries",
@@ -696,6 +696,9 @@ export const en = {
 
     adding: "Adding…",
     mayBeWrong: "This entry may be wrong.",
+    savedCopy: "Saved copy",
+    searchOffline: "Search the offline dictionary",
+    offline: "Offline",
   },
 } as const;
 
