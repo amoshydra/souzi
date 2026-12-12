@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -69,6 +69,7 @@ export function SearchPage({
   onOpenSimp,
   onAbout,
   onToast,
+  homePrompt,
 }: {
   index: SearchIndex | null;
   englishIndex: EnglishSearchIndex | null;
@@ -79,6 +80,7 @@ export function SearchPage({
   onOpenSimp: (simp: string) => void;
   onAbout: () => void;
   onToast: (message: string, tone?: "default" | "error") => void;
+  homePrompt?: ReactNode;
 }) {
   const { t } = useTranslation();
   useDocumentTitle();
@@ -585,6 +587,7 @@ export function SearchPage({
         </section>
       ) : (
         <div className="home-sections">
+          {homePrompt}
           {history.length > 0 && (
             <section className="home-section">
               <div className="section-head">

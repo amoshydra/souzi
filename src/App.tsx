@@ -34,8 +34,10 @@ import { useNativeCedictDownload } from "./hooks/useNativeCedictDownload";
 import { useFullEnglishDownload } from "./hooks/useFullEnglishDownload";
 import { useExamplePack } from "./hooks/useExamplePack";
 import { useRelatedPack } from "./hooks/useRelatedPack";
+import { usePackPolicy } from "./hooks/usePackPolicy";
 import { getFullEnglishStatus, removeFullEnglishPack, searchFullEnglish } from "./lib/full-english";
 import { ChineseDownloadBanner } from "./components/ChineseDownloadBanner";
+import { PendingPacksCard } from "./components/PendingPacksCard";
 import { SearchPage } from "./components/SearchPage";
 import { InstallView } from "./components/InstallView";
 import { SetupView } from "./components/SetupView";
@@ -241,8 +243,53 @@ export default function App() {
     onInstalled: handleFullEnglishInstalled,
   });
 
-  const examplePack = useExamplePack();
-  const relatedPack = useRelatedPack();
+  const packPolicy = usePackPolicy();
+  const examplePack = useExamplePack({
+    refreshManifest: packPolicy.allowedNow,
+  });
+  const relatedPack = useRelatedPack({
+    refreshManifest: packPolicy.allowedNow,
+  });
+  const [packPromptDismissed, setPackPromptDismissed] = useState(false);
+  const autoStartingRef = useRef(new Set<string>());
+
+  // A pack may have been installed through another path (for example an old
+  // session). Once it is ready, a saved reminder is no longer useful.
+  useEffect(() => {
+    if (examplePack.meta) packPolicy.dismiss("examples");
+    if (relatedPack.meta) packPolicy.dismiss("related");
+    // Only a change in installed state matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examplePack.meta, relatedPack.meta]);
+
+  const autoAllowed = packPolicy.autoAllowed;
+  const pendingPacks = packPolicy.pending;
+  const requestPackInstall = packPolicy.requestInstall;
+
+  // Automatic resume is opt-in and only runs with an explicit Wi-Fi/Ethernet
+  // type. Saved packs stay put on metered or uncertain connections.
+  useEffect(() => {
+    if (!autoAllowed || pendingPacks.length === 0) return;
+    for (const entry of pendingPacks) {
+      if (autoStartingRef.current.has(entry.id)) continue;
+      const state = entry.id === "examples" ? examplePack : relatedPack;
+      if (state.meta || state.phase !== "idle") continue;
+      autoStartingRef.current.add(entry.id);
+      void requestPackInstall(entry.id, state.install).finally(() =>
+        autoStartingRef.current.delete(entry.id),
+      );
+    }
+  }, [
+    autoAllowed,
+    pendingPacks,
+    requestPackInstall,
+    examplePack.meta,
+    examplePack.phase,
+    examplePack.install,
+    relatedPack.meta,
+    relatedPack.phase,
+    relatedPack.install,
+  ]);
 
   const removeFullEnglish = useCallback(async () => {
     try {
@@ -498,6 +545,20 @@ export default function App() {
     finishSetup("download");
   }, [finishSetup]);
 
+  const handleSetupOpenPacks = useCallback(() => {
+    saveSetupChoice("skip");
+    setSetupMode(false);
+    navigate({ name: "downloads" });
+  }, [navigate]);
+
+  const installPendingPacks = useCallback(() => {
+    for (const entry of packPolicy.pending) {
+      const state = entry.id === "examples" ? examplePack : relatedPack;
+      if (state.meta) continue;
+      void packPolicy.requestInstall(entry.id, state.install);
+    }
+  }, [packPolicy, examplePack, relatedPack]);
+
   const savedCount = favorites.length + englishFavorites.length;
   const isNavActive = (name: Tab) => activeTab === name;
 
@@ -533,6 +594,10 @@ export default function App() {
           download={nativeDownload}
           fullEnglishMeta={fullEnglishMeta}
           fullDownload={fullEnglishDownload}
+          examplePack={examplePack}
+          relatedPack={relatedPack}
+          packPolicy={packPolicy}
+          onOpenDownloads={handleSetupOpenPacks}
         />
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </div>
@@ -629,6 +694,18 @@ export default function App() {
               onOpenSimp={openSimp}
               onAbout={() => navigate({ name: "about" })}
               onToast={showToast}
+              homePrompt={
+                !packPromptDismissed && packPolicy.pending.length > 0 ? (
+                  <PendingPacksCard
+                    pending={packPolicy.pending}
+                    network={packPolicy.network}
+                    reason={packPolicy.reasonNow}
+                    onInstall={installPendingPacks}
+                    onOpenPacks={() => navigate({ name: "downloads" })}
+                    onDismiss={() => setPackPromptDismissed(true)}
+                  />
+                ) : undefined
+              }
             />
           ) : route.name === "entry" ? (
             route.kind === "zh" ? (
@@ -678,6 +755,7 @@ export default function App() {
               onThemeChange={setTheme}
               onDownloads={() => navigate({ name: "downloads" })}
               onAbout={() => navigate({ name: "about" })}
+              pendingPacks={packPolicy.pending.length}
             />
           ) : route.name === "downloads" ? (
             <DownloadsView
@@ -688,6 +766,7 @@ export default function App() {
               fullDownload={fullEnglishDownload}
               examplePack={examplePack}
               relatedPack={relatedPack}
+              packPolicy={packPolicy}
               onRemoveFullEnglish={() => void removeFullEnglish()}
               onBack={handleBack}
               onInstallEnglish={installEnglish}

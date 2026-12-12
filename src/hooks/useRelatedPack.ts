@@ -30,7 +30,15 @@ export type RelatedPackState = {
   cancel: () => void;
 };
 
-export function useRelatedPack(): RelatedPackState {
+export function useRelatedPack({
+  refreshManifest = true,
+}: {
+  /**
+   * Skip the background version check on constrained connections. Installing
+   * is gated separately by the download policy.
+   */
+  refreshManifest?: boolean;
+} = {}): RelatedPackState {
   const [phase, setPhase] = useState<RelatedPackPhase>("loading");
   const [meta, setMeta] = useState<RelatedPackMeta | null>(null);
   const [remoteVersion, setRemoteVersion] = useState<number | null>(null);
@@ -51,7 +59,7 @@ export function useRelatedPack(): RelatedPackState {
   }, []);
 
   useEffect(() => {
-    if (!meta) return;
+    if (!meta || !refreshManifest) return;
     let active = true;
     void fetchRelatedPackManifest()
       .then((manifest) => {
@@ -63,7 +71,7 @@ export function useRelatedPack(): RelatedPackState {
     return () => {
       active = false;
     };
-  }, [meta]);
+  }, [meta, refreshManifest]);
 
   const install = useCallback(async () => {
     setError(null);

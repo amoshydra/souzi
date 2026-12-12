@@ -30,7 +30,15 @@ export type ExamplePackState = {
   cancel: () => void;
 };
 
-export function useExamplePack(): ExamplePackState {
+export function useExamplePack({
+  refreshManifest = true,
+}: {
+  /**
+   * Skip the background version check on constrained connections. Installing
+   * is gated separately by the download policy.
+   */
+  refreshManifest?: boolean;
+} = {}): ExamplePackState {
   const [phase, setPhase] = useState<ExamplePackPhase>("loading");
   const [meta, setMeta] = useState<ExamplePackMeta | null>(null);
   const [remoteVersion, setRemoteVersion] = useState<number | null>(null);
@@ -51,7 +59,7 @@ export function useExamplePack(): ExamplePackState {
   }, []);
 
   useEffect(() => {
-    if (!meta) return;
+    if (!meta || !refreshManifest) return;
     let active = true;
     void fetchExamplePackManifest()
       .then((manifest) => {
@@ -63,7 +71,7 @@ export function useExamplePack(): ExamplePackState {
     return () => {
       active = false;
     };
-  }, [meta]);
+  }, [meta, refreshManifest]);
 
   const install = useCallback(async () => {
     setError(null);

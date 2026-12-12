@@ -9,11 +9,13 @@ export function SettingsView({
   onThemeChange,
   onDownloads,
   onAbout,
+  pendingPacks = 0,
 }: {
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
   onDownloads: () => void;
   onAbout: () => void;
+  pendingPacks?: number;
 }) {
   const { t } = useTranslation();
   useDocumentTitle(t("settings.title"));
@@ -33,6 +35,11 @@ export function SettingsView({
             <p>{t("settings.packsBody")}</p>
           </div>
         </div>
+        {pendingPacks > 0 && (
+          <p className="settings-pending" role="status">
+            {t("settings.pendingPacks", { count: pendingPacks })}
+          </p>
+        )}
         <button
           type="button"
           className="button button-secondary"

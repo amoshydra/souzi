@@ -16,7 +16,9 @@ import type { NativeCedictDownload } from "../hooks/useNativeCedictDownload";
 import type { FullEnglishDownload } from "../hooks/useFullEnglishDownload";
 import type { ExamplePackState } from "../hooks/useExamplePack";
 import type { RelatedPackState } from "../hooks/useRelatedPack";
+import type { PackPolicy } from "../hooks/usePackPolicy";
 import { getActivePercent } from "../lib/download-progress";
+import { deferReasonText } from "../i18n/download-reasons";
 import { formatBytes, formatCount } from "../lib/format";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { translateError, type AppError } from "../i18n/errors";
@@ -34,6 +36,7 @@ export function DownloadsView({
   fullDownload,
   examplePack,
   relatedPack,
+  packPolicy,
   onRemoveFullEnglish,
   onBack,
   onInstallEnglish,
@@ -47,6 +50,7 @@ export function DownloadsView({
   fullDownload: FullEnglishDownload;
   examplePack: ExamplePackState;
   relatedPack: RelatedPackState;
+  packPolicy: PackPolicy;
   onRemoveFullEnglish: () => void;
   onBack: () => void;
   onInstallEnglish: () => void;
@@ -137,6 +141,14 @@ export function DownloadsView({
               ? t("common.downloadComplete")
               : t("common.downloadingDictionary");
 
+  const installLabel = packPolicy.reasonNow
+    ? t("common.waitForWifi")
+    : t("common.install");
+  const requestExampleInstall = () =>
+    void packPolicy.requestInstall("examples", examplePack.install);
+  const requestRelatedInstall = () =>
+    void packPolicy.requestInstall("related", relatedPack.install);
+
   const totalPacks = 5;
   const installedCount = [
     englishStatus === "ready",
@@ -194,6 +206,94 @@ export function DownloadsView({
               : t("packs.upToDate")}
           </span>
         </div>
+      </section>
+
+      {packPolicy.pending.length > 0 && (
+        <section
+          className="settings-card pending-card"
+          aria-labelledby="pending-packs-title"
+        >
+          <div className="download-card-head">
+            <div>
+              <h2 id="pending-packs-title">{t("packs.pendingTitle")}</h2>
+              <p>{t("packs.pendingBody")}</p>
+            </div>
+          </div>
+          <ul className="pending-list">
+            {packPolicy.pending.map((entry) => {
+              const isExamples = entry.id === "examples";
+              const state = isExamples ? examplePack : relatedPack;
+              const busy =
+                state.phase === "checking" ||
+                state.phase === "downloading" ||
+                state.phase === "installing";
+              return (
+                <li className="pending-row" key={entry.id}>
+                  <div className="pending-row-copy">
+                    <h3>
+                      {isExamples
+                        ? t("packs.exampleSentences")
+                        : t("packs.relatedWords")}
+                    </h3>
+                    <p role="status">{deferReasonText(t, entry.reason)}</p>
+                  </div>
+                  <div className="download-actions">
+                    <button
+                      type="button"
+                      className="button button-primary button-small"
+                      onClick={() =>
+                        void packPolicy.requestInstall(entry.id, state.install)
+                      }
+                      disabled={busy}
+                    >
+                      {t("packs.pendingResume")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-secondary button-small"
+                      onClick={() => packPolicy.dismiss(entry.id)}
+                    >
+                      {t("packs.pendingDismiss")}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <section
+        className="settings-card download-settings"
+        aria-labelledby="download-settings-title"
+      >
+        <h2 id="download-settings-title">{t("packs.downloadSettings")}</h2>
+        <label className="setup-wifi-toggle">
+          <input
+            id="packs-wifi-only"
+            name="packs-wifi-only"
+            type="checkbox"
+            checked={packPolicy.policy.wifiOnly}
+            onChange={(event) => packPolicy.setWifiOnly(event.target.checked)}
+          />
+          <Wifi size={14} aria-hidden="true" />
+          {t("packs.wifiOnlySetting")}
+        </label>
+        <p className="download-state">{t("packs.wifiOnlyBody")}</p>
+        <label className="setup-wifi-toggle">
+          <input
+            id="packs-auto-wifi"
+            name="packs-auto-wifi"
+            type="checkbox"
+            checked={packPolicy.policy.autoDownloadOnWifi}
+            onChange={(event) =>
+              packPolicy.setAutoDownloadOnWifi(event.target.checked)
+            }
+          />
+          <Wifi size={14} aria-hidden="true" />
+          {t("packs.autoWifiSetting")}
+        </label>
+        <p className="download-state">{t("packs.autoWifiBody")}</p>
       </section>
 
       <div className="pack-section-head">
@@ -613,7 +713,7 @@ export function DownloadsView({
                     <button
                       type="button"
                       className="button button-primary button-small"
-                      onClick={() => void examplePack.install()}
+                      onClick={requestExampleInstall}
                     >
                       <RefreshCw size={15} aria-hidden="true" />
                       {t("common.updateTo", {
@@ -641,7 +741,7 @@ export function DownloadsView({
                 <button
                   type="button"
                   className="button button-primary button-small"
-                  onClick={() => void examplePack.install()}
+                  onClick={requestExampleInstall}
                 >
                   <RefreshCw size={15} aria-hidden="true" />
                   {t("common.retry")}
@@ -697,15 +797,19 @@ export function DownloadsView({
             </>
           ) : (
             <>
-              <p className="download-state">{t("packs.addExamples")}</p>
+              <p className="download-state">
+                {packPolicy.isPending("examples")
+                  ? t("packs.savedForLater")
+                  : t("packs.addExamples")}
+              </p>
               <div className="download-actions">
                 <button
                   type="button"
                   className="button button-primary button-small"
-                  onClick={() => void examplePack.install()}
+                  onClick={requestExampleInstall}
                 >
                   <Plus size={15} aria-hidden="true" />
-                  {t("common.install")}
+                  {installLabel}
                 </button>
               </div>
             </>
@@ -751,7 +855,7 @@ export function DownloadsView({
                     <button
                       type="button"
                       className="button button-primary button-small"
-                      onClick={() => void relatedPack.install()}
+                      onClick={requestRelatedInstall}
                     >
                       <RefreshCw size={15} aria-hidden="true" />
                       {t("common.updateTo", {
@@ -779,7 +883,7 @@ export function DownloadsView({
                 <button
                   type="button"
                   className="button button-primary button-small"
-                  onClick={() => void relatedPack.install()}
+                  onClick={requestRelatedInstall}
                 >
                   <RefreshCw size={15} aria-hidden="true" />
                   {t("common.retry")}
@@ -835,15 +939,19 @@ export function DownloadsView({
             </>
           ) : (
             <>
-              <p className="download-state">{t("packs.addRelated")}</p>
+              <p className="download-state">
+                {packPolicy.isPending("related")
+                  ? t("packs.savedForLater")
+                  : t("packs.addRelated")}
+              </p>
               <div className="download-actions">
                 <button
                   type="button"
                   className="button button-primary button-small"
-                  onClick={() => void relatedPack.install()}
+                  onClick={requestRelatedInstall}
                 >
                   <Plus size={15} aria-hidden="true" />
-                  {t("common.install")}
+                  {installLabel}
                 </button>
               </div>
             </>

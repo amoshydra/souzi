@@ -16,6 +16,9 @@ import type {
 } from "../types";
 import type { NativeCedictDownload } from "../hooks/useNativeCedictDownload";
 import type { FullEnglishDownload } from "../hooks/useFullEnglishDownload";
+import type { ExamplePackState } from "../hooks/useExamplePack";
+import type { RelatedPackState } from "../hooks/useRelatedPack";
+import type { PackPolicy } from "../hooks/usePackPolicy";
 import type { FullEnglishMeta } from "../types";
 import { startCedictImport } from "../lib/cedict-import";
 import { getActivePercent } from "../lib/download-progress";
@@ -41,6 +44,10 @@ export function SetupView({
   download,
   fullEnglishMeta,
   fullDownload,
+  examplePack,
+  relatedPack,
+  packPolicy,
+  onOpenDownloads,
 }: {
   chineseMeta: DictionaryMeta | null;
   englishStatus: EnglishCoreStatus;
@@ -51,6 +58,10 @@ export function SetupView({
   download: NativeCedictDownload;
   fullEnglishMeta: FullEnglishMeta | null;
   fullDownload: FullEnglishDownload;
+  examplePack: ExamplePackState;
+  relatedPack: RelatedPackState;
+  packPolicy: PackPolicy;
+  onOpenDownloads: () => void;
 }) {
   const { t } = useTranslation();
   const [dragging, setDragging] = useState(false);
@@ -71,6 +82,49 @@ export function SetupView({
   const waitingForWifi =
     download.downloadStatus === "waiting" ||
     (download.downloadStatus === "pending" && download.wifiOnly);
+
+  const extraPacks = [
+    {
+      id: "examples" as const,
+      title: t("packs.exampleSentences"),
+      size: t("setup.extrasExamplesSize"),
+      state: examplePack,
+    },
+    {
+      id: "related" as const,
+      title: t("packs.relatedWords"),
+      size: t("setup.extrasRelatedSize"),
+      state: relatedPack,
+    },
+  ];
+  const extrasReady = examplePack.meta !== null && relatedPack.meta !== null;
+  const extrasConstrained = packPolicy.reasonNow !== null && !extrasReady;
+
+  const packStatusLabel = (
+    state: ExamplePackState | RelatedPackState,
+    id: "examples" | "related",
+  ): string => {
+    if (state.phase === "checking") return t("packs.checkingPack");
+    if (state.phase === "installing") {
+      return id === "examples"
+        ? t("packs.installingExamples")
+        : t("packs.installingRelated");
+    }
+    const percent =
+      state.progress?.total && state.progress.total > 0
+        ? Math.min(
+            100,
+            Math.round(
+              (state.progress.loaded / state.progress.total) * 100,
+            ),
+          )
+        : null;
+    const base =
+      id === "examples"
+        ? t("packs.downloadingExamples")
+        : t("packs.downloadingRelated");
+    return percent !== null ? `${base} ${percent}%` : base;
+  };
 
   const phaseLabel = (phase: ImportProgress["phase"]): string => {
     switch (phase) {
@@ -560,6 +614,97 @@ export function SetupView({
               <ChevronRight size={18} aria-hidden="true" />
             </button>
           )}
+        </section>
+
+        <section className="setup-actions" aria-labelledby="setup-extras-title">
+          <h2 className="setup-title" id="setup-extras-title">
+            {t("setup.extrasTitle")}
+          </h2>
+          <p className="setup-size">{t("setup.extrasSize")}</p>
+          <p className="setup-extras-benefit">{t("setup.extrasBenefit")}</p>
+
+          <ul className="setup-extras-list">
+            {extraPacks.map(({ id, title, size, state }) => {
+              const busy =
+                state.phase === "checking" ||
+                state.phase === "downloading" ||
+                state.phase === "installing";
+              const pending = packPolicy.isPending(id);
+              return (
+                <li className="setup-extra" key={id}>
+                  <div className="setup-extra-copy">
+                    <h3>{title}</h3>
+                    <p className="setup-extra-size">{size}</p>
+                    {state.meta && (
+                      <p className="setup-extra-ready" role="status">
+                        {t("setup.extrasReady")}
+                      </p>
+                    )}
+                    {!state.meta && pending && (
+                      <p className="setup-extra-pending" role="status">
+                        {t("setup.extrasDeferred")}
+                      </p>
+                    )}
+                    {busy && (
+                      <p className="setup-extra-pending" role="status">
+                        {packStatusLabel(state, id)}
+                      </p>
+                    )}
+                    {state.phase === "error" && state.error && (
+                      <p className="setup-error" role="alert">
+                        {translateError(t, state.error)}
+                      </p>
+                    )}
+                  </div>
+                  {state.meta ? (
+                    <span className="status-pill status-good">
+                      {t("common.ready")}
+                    </span>
+                  ) : busy ? null : (
+                    <button
+                      type="button"
+                      className="button button-secondary button-small"
+                      onClick={() =>
+                        void packPolicy.requestInstall(id, state.install)
+                      }
+                    >
+                      <Download size={15} aria-hidden="true" />
+                      {packPolicy.reasonNow
+                        ? t("common.waitForWifi")
+                        : t("common.install")}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {extrasConstrained && (
+            <p className="setup-extra-hint">{t("setup.extrasConstrained")}</p>
+          )}
+
+          <label className="setup-wifi-toggle">
+            <input
+              id="setup-extras-wifi"
+              name="extras-wifi-only"
+              type="checkbox"
+              checked={packPolicy.policy.wifiOnly}
+              onChange={(event) =>
+                packPolicy.setWifiOnly(event.target.checked)
+              }
+            />
+            <Wifi size={14} aria-hidden="true" />
+            {t("setup.extrasWifiOnly")}
+          </label>
+
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={onOpenDownloads}
+          >
+            {t("setup.extrasOpenPacks")}
+          </button>
+          <p className="setup-privacy">{t("setup.extrasLater")}</p>
         </section>
 
         <footer className="setup-footer">
