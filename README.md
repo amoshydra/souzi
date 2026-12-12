@@ -70,13 +70,22 @@ pnpm preview
 ## Android app (Capacitor)
 
 The Android app is a Capacitor shell around the same web build, with a native
-CC-CEDICT download manager. Build requirements:
+CC-CEDICT download manager.
 
-- Node 24+
-- pnpm 10+
-- JDK 21
-- Android SDK platform 37 and build-tools 37.0.0
-- Android Studio 2026.1.4 or newer, for opening the project
+The supported way to build is Podman, so no SDK or JDK is installed on the host:
+
+```bash
+./podman-build.sh build-image   # first time only
+./podman-build.sh build-apk
+./podman-build.sh build-release
+```
+
+`podman-build.sh` builds the web assets, runs `cap sync`, and then runs Gradle
+in the container built from `Dockerfile.android`. Build output is owned by you,
+and your `android/local.properties` is left untouched.
+
+To build directly against a local Android SDK instead, install JDK 21, Android
+SDK platform `android-37.0`, and build-tools 37.0.0, then:
 
 ```bash
 pnpm install
@@ -85,6 +94,11 @@ pnpm exec cap sync android
 cd android
 ./gradlew assembleDebug
 ```
+
+SDK 37 is versioned by minor release, so the platform package is
+`platforms;android-37.0`; `platforms;android-37` does not exist. Build-tools
+37.0.0 is pinned in `android/build.gradle` because AGP 9 otherwise defaults every
+module to 36.0.0 and tries to download it.
 
 The debug APK is written to:
 
