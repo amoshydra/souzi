@@ -221,15 +221,11 @@ export function LookupView({
         )}
         <div className="lookup-badges">
           <span className="lookup-badge lookup-badge-live">
-            {extrasLoading ? t("ai.generating") : t("ai.live")}
+            {entry ? t("ai.generated") : t("ai.generating")}
           </span>
-          {entry?.confidence != null && (
-            <span
-              className={`lookup-badge ${entry.confidence < 0.4 ? "lookup-badge-low" : ""}`}
-            >
-              {t("ai.confidence", {
-                value: Math.round(entry.confidence * 100),
-              })}
+          {entry && (entry.confidence ?? 1) < 0.4 && (
+            <span className="lookup-badge lookup-badge-low">
+              {t("ai.mayBeWrong")}
             </span>
           )}
         </div>
@@ -256,7 +252,7 @@ export function LookupView({
           <div className="skeleton-line skeleton-line-short" />
           <p className="lookup-status">
             <Loader2 size={15} className="spin" aria-hidden="true" />
-            {t("ai.writing")}
+            {t("ai.generating")}
           </p>
         </section>
       )}
@@ -337,7 +333,7 @@ export function LookupView({
                   onClick={() => void more(senseIndex)}
                   disabled={moreBusy !== null}
                 >
-                  {moreBusy === senseIndex ? t("ai.generating") : t("ai.more")}
+                  {moreBusy === senseIndex ? t("ai.adding") : t("ai.more")}
                 </button>
               )}
             </section>
@@ -395,7 +391,6 @@ export function LookupView({
           {meta?.model && (
             <span>{t("ai.byModel", { model: meta.model })}</span>
           )}
-          {meta?.ms != null && <span>{meta.ms} ms</span>}
           <span className="lookup-meta-actions">
             <button
               type="button"

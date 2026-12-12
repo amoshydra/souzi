@@ -4921,3 +4921,12 @@ html:lang(zh) .en-match-kind {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+.ai-badge-low {
+  font-size: 0.7rem;
+  border: 1px solid var(--warn, #a06a12);
+  color: #a06a12;
+  background: #fdf6e8;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+}

@@ -40,9 +40,7 @@ export function AiEntryCard({
         {entry.kind && entry.kind !== "word" && (
           <span className="ai-kind">{entry.kind}</span>
         )}
-        <span className={`ai-confidence ${lowConfidence ? "low" : ""}`}>
-          {t("ai.confidence", { value: Math.round((entry.confidence ?? 0) * 100) })}
-        </span>
+        {lowConfidence && <span className="ai-badge-low">{t("ai.mayBeWrong")}</span>}
       </header>
 
       {caveat && (
