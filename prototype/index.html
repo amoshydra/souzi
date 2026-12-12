@@ -16,7 +16,71 @@
     font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   .app { max-width: 460px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
-  header {
+  button { font: inherit; }
+
+  /* ---------- splash ---------- */
+  .splash {
+    min-height: 100vh; display: grid; place-items: center; text-align: center; gap: 14px;
+  }
+  .splash .mark {
+    width: 64px; height: 64px; border-radius: 18px; background: var(--jade); color: #fff;
+    display: grid; place-items: center; font-size: 30px; margin: 0 auto;
+  }
+  .splash h1 {
+    font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 12px 0 0;
+  }
+  .splash p { color: var(--muted); margin: 2px 0 0; }
+  .spinner {
+    width: 26px; height: 26px; border: 3px solid var(--jade); border-right-color: transparent;
+    border-radius: 50%; animation: spin .8s linear infinite; margin: 18px auto 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- onboarding ---------- */
+  .onboard { min-height: 100vh; display: flex; flex-direction: column; padding: 22px 18px 18px; }
+  .steps { display: flex; gap: 6px; margin-bottom: 18px; }
+  .steps span { height: 4px; border-radius: 3px; background: var(--line); flex: 1; }
+  .steps span.on { background: var(--jade); }
+  .onboard h1 {
+    font-family: Georgia, "Times New Roman", serif; font-size: 30px; margin: 6px 0 6px;
+  }
+  .onboard > p { color: var(--muted); margin: 0 0 18px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px;
+  }
+  .card h2 { font-size: 16px; margin: 0 0 4px; }
+  .card p { color: var(--muted); font-size: 13px; margin: 0; }
+  .card .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .pill {
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px;
+    font-size: 12px; color: var(--muted);
+  }
+  .pill.ok { border-color: var(--jade-2); color: var(--jade-2); background: var(--jade-soft); }
+  .field { margin: 10px 0 0; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink); font: inherit;
+  }
+  .onboard .grow { flex: 1; }
+  .foot { display: flex; gap: 10px; align-items: center; padding-top: 10px; }
+  .primary {
+    flex: 1; padding: 14px; border: 0; border-radius: 12px; background: var(--jade); color: #fff;
+    font-weight: 600; cursor: pointer;
+  }
+  .secondary {
+    padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--surface); color: var(--muted); cursor: pointer;
+  }
+  .test-out {
+    margin-top: 10px; font-size: 12px; color: var(--muted);
+  }
+  .test-out.ok { color: var(--jade-2); }
+  .test-out.fail { color: var(--bad); }
+
+  /* ---------- home / search ---------- */
+  header.top {
     position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
     padding: 12px 16px; background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
@@ -26,64 +90,90 @@
     width: 26px; height: 26px; border-radius: 8px; background: var(--jade); color: #fff;
     display: grid; place-items: center; font-size: 14px;
   }
-  .spacer { flex: 1; }
-  .ghost {
-    border: 1px solid var(--line); background: var(--surface); color: var(--muted);
-    border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer;
+  .status {
+    margin-left: auto; display: flex; gap: 6px; align-items: center;
   }
-  .ghost.on { border-color: var(--warn); color: var(--warn); background: #fdf6e8; }
-  .ghost:disabled { opacity: .5; cursor: default; }
+  .status button {
+    border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+    border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+  .status button.on { border-color: var(--warn); color: var(--warn); background: #fdf6e8; }
   main { padding: 16px; flex: 1; }
 
-  /* home */
-  .hero { padding: 22px 0 10px; }
-  .hero h1 { font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 0 0 4px; }
-  .hero p { color: var(--muted); margin: 0; font-size: 14px; }
-  .search { display: flex; gap: 8px; margin: 18px 0 10px; }
-  .search-wrap { position: relative; flex: 1; }
-  .search input {
-    width: 100%; padding: 14px 16px; font: inherit; border-radius: 12px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  .home-brand { text-align: center; padding: 18px 0 4px; }
+  .home-brand .mark {
+    width: 54px; height: 54px; border-radius: 16px; background: var(--jade); color: #fff;
+    display: grid; place-items: center; font-size: 26px; margin: 0 auto 10px;
   }
-  .search input:focus { outline: 2px solid var(--jade-soft); border-color: var(--jade-2); }
-  .search > button {
-    padding: 0 18px; border-radius: 12px; border: 0; background: var(--jade); color: #fff;
-    font: inherit; font-weight: 600; cursor: pointer;
+  .home-brand h1 { font-family: Georgia, "Times New Roman", serif; font-size: 32px; margin: 0; }
+  .home-brand p { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
+
+  .searchbar { position: relative; margin: 18px 0 6px; }
+  .searchbar input {
+    width: 100%; padding: 15px 44px 15px 44px; font: inherit; font-size: 17px;
+    border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   }
-  .suggest {
-    position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(23, 33, 29, .12); overflow: hidden;
+  .searchbar input:focus { outline: 2px solid var(--jade-soft); border-color: var(--jade-2); }
+  .searchbar .icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none;
   }
-  .suggest:empty { display: none; }
-  .suggest button {
-    display: flex; justify-content: space-between; gap: 10px; align-items: baseline;
-    width: 100%; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line);
-    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  .searchbar .clear {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    border: 0; background: transparent; color: var(--muted); font-size: 18px;
+    cursor: pointer; padding: 6px 8px; display: none;
   }
-  .suggest button:last-child { border-bottom: 0; }
-  .suggest button.active, .suggest button:hover { background: var(--jade-soft); }
-  .suggest small { color: var(--muted); font-size: 12px; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .searchbar.has-text .clear { display: block; }
+
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 0 8px; }
+  .section-head h2 {
+    font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+    margin: 0; font-weight: 600;
+  }
+  .section-head button {
+    border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer;
+  }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip {
     border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-    border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer;
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer;
   }
   .chip:hover { border-color: var(--jade-2); color: var(--jade); }
-  .recent { margin-top: 26px; }
-  .label {
-    font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
-    margin: 0 0 8px;
-  }
-  .recent-list { display: flex; flex-direction: column; }
-  .recent-list button {
-    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
-    border: 0; border-bottom: 1px solid var(--line); background: transparent; color: inherit;
-    padding: 10px 2px; font: inherit; text-align: left; cursor: pointer;
-  }
-  .recent-list small { color: var(--muted); }
 
-  /* entry */
+  .recent-list { display: flex; flex-direction: column; }
+  .recent-row {
+    display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line);
+    padding: 11px 2px;
+  }
+  .recent-row .term {
+    border: 0; background: transparent; color: inherit; font: inherit; text-align: left;
+    cursor: pointer; flex: 1; display: flex; align-items: baseline; gap: 10px;
+  }
+  .recent-row small { color: var(--muted); font-size: 12px; }
+  .recent-row .remove {
+    border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px;
+    padding: 4px 6px;
+  }
+
+  /* typing state replaces home content */
+  .suggest-head { margin: 14px 0 8px; color: var(--muted); font-size: 12px; }
+  .suggest-list { display: flex; flex-direction: column; }
+  .suggest-row {
+    display: flex; align-items: baseline; gap: 12px; width: 100%; text-align: left;
+    padding: 12px 2px; border: 0; border-bottom: 1px solid var(--line);
+    background: transparent; color: inherit; font: inherit; cursor: pointer;
+  }
+  .suggest-row:hover, .suggest-row.active { background: var(--jade-soft); }
+  .suggest-row .term { font-size: 17px; }
+  .suggest-row .gloss { color: var(--muted); font-size: 13px; margin-left: auto; text-align: right; max-width: 55%; }
+  .suggest-actions { margin-top: 14px; }
+  .suggest-actions button {
+    width: 100%; padding: 12px; border-radius: 12px; border: 1px dashed var(--line-strong);
+    background: transparent; color: var(--jade); font-weight: 600; cursor: pointer;
+  }
+  .empty-suggest { color: var(--muted); padding: 18px 2px; }
+
+  /* ---------- entry ---------- */
   .entry-head { padding: 6px 0 2px; }
   .word-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .word-row h1 { font-family: Georgia, "Times New Roman", serif; font-size: 40px; margin: 0; line-height: 1.1; }
@@ -115,14 +205,18 @@
   .examples .en-line { display: block; }
   mark { background: var(--jade-soft); color: inherit; border-radius: 3px; padding: 0 2px; }
   .wlink {
-    all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong);
-    padding-bottom: 1px;
+    all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong); padding-bottom: 1px;
   }
   .wlink:hover, .wlink:focus-visible { color: var(--jade); border-bottom-color: var(--jade); }
   .wlink.mark { background: var(--jade-soft); border-bottom-color: transparent; border-radius: 3px; padding: 0 2px; }
 
   .more-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
   .more-row small { color: var(--muted); font-size: 12px; }
+  .more-row .ghost {
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+  }
+  .more-row .ghost:disabled { opacity: .5; }
 
   .section { margin-top: 22px; }
   .section h3 {
@@ -145,171 +239,357 @@
     border-radius: 8px; padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer;
   }
 
-  /* skeleton */
   .shimmer {
     background: linear-gradient(90deg, var(--surface-2) 25%, #f8f4ea 37%, var(--surface-2) 63%);
     background-size: 400% 100%; animation: shimmer 1.4s ease infinite; border-radius: 6px;
   }
   @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
   .sk-line { height: 13px; margin: 8px 0; }
-  .sk-line.w70 { width: 70%; } .sk-line.w45 { width: 45%; } .sk-line.w88 { width: 88%; }
+  .sk-line.w45 { width: 45%; } .sk-line.w70 { width: 70%; } .sk-line.w88 { width: 88%; }
   .sk-chip { display: inline-block; width: 92px; height: 26px; border-radius: 999px; margin: 0 6px 6px 0; }
   .pending { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--jade-2); animation: pulse 1s infinite alternate; }
   @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
   .error { padding: 12px 14px; border-left: 3px solid var(--bad); background: #fbeeee; border-radius: 8px; }
-  .error button { margin-top: 8px; }
+  .back {
+    border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+    border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer; margin-bottom: 10px;
+  }
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <div class="brand"><span class="brand-mark">字</span> Souzi</div>
-    <div class="spacer"></div>
-    <button class="ghost" id="offlineToggle" title="Simulate offline mode">Offline</button>
-  </header>
-
-  <main id="view"></main>
-</div>
+<div class="app" id="app"></div>
 
 <script>
-const view = document.getElementById("view");
-const offlineToggle = document.getElementById("offlineToggle");
-const state = {
-  offline: false,
-  stack: [],
-  recents: JSON.parse(localStorage.getItem("souzi-proto-recents") || "[]")
-};
-let current = null;
-
-offlineToggle.addEventListener("click", () => {
-  state.offline = !state.offline;
-  offlineToggle.classList.toggle("on", state.offline);
-  if (state.stack.length) renderEntry(state.stack[state.stack.length - 1]);
-});
-
+const app = document.getElementById("app");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hasHan = (s) => /[\u3400-\u9fff]/.test(s);
 const directionOf = (term) => (hasHan(term) ? "zh" : "en");
+const store = {
+  get(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+  },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+};
 
-const STOPWORDS = new Set(("a an the and or but if then than that this these those of to in on at by for with from as is are was were be been being do does did have has had will would can could should may might must not no nor so very too also just only out up down over under again more most some any all each every other such own same both few many much i you he she it we they me him her us them my your his its our their").split(" "));
+const state = {
+  onboarded: store.get("souzi-proto-onboarded", false),
+  step: 0,
+  offline: store.get("souzi-proto-offline", false),
+  recents: store.get("souzi-proto-recents", []),
+  query: "",
+  suggestions: [],
+  active: -1,
+  stack: []
+};
+let current = null;
+let suggestTimer = null;
 
-function highlight(term, text) {
-  const target = term.toLowerCase();
-  return String(text ?? "").split(/([A-Za-z][A-Za-z'-]*)/).map((part) => {
-    if (!/^[A-Za-z][A-Za-z'-]*$/.test(part)) return esc(part);
-    const lower = part.toLowerCase();
-    if (lower === target || lower === `${target}s` || lower === `${target}ed` || lower === `${target}ing`) {
-      return `<span class="wlink mark">${esc(part)}</span>`;
-    }
-    if (part.length < 3 || STOPWORDS.has(lower)) return esc(part);
-    return `<button class="wlink" data-term="${esc(lower)}">${esc(part)}</button>`;
-  }).join("");
+/* ================= splash ================= */
+setTimeout(() => {
+  state.onboarded ? home() : onboarding();
+}, 900);
+
+function splash() {
+  app.innerHTML = `
+    <div class="splash">
+      <div>
+        <div class="mark">字</div>
+        <h1>Souzi</h1>
+        <p>搜字 · AI dictionary</p>
+        <div class="spinner"></div>
+      </div>
+    </div>`;
 }
+splash();
 
-function bindWordLinks(root = view) {
-  root.querySelectorAll(".wlink[data-term], .pills [data-term]").forEach((button) => {
-    button.addEventListener("click", () => open(button.dataset.term));
+/* ================= onboarding ================= */
+function onboarding() {
+  const steps = [
+    {
+      title: "Welcome",
+      body: "Souzi writes the entry each time you look a word up — definitions, examples, collocations.",
+      render: () => `
+        <div class="card">
+          <h2>What makes it different</h2>
+          <p>No fixed dictionary blob. The model writes for the word you asked, in the sense you asked, with examples you can click.</p>
+        </div>
+        <div class="card">
+          <h2>Offline fallback</h2>
+          <p>A compact English dictionary stays on the device. It is used when the model cannot be reached.</p>
+        </div>`
+    },
+    {
+      title: "Offline dictionary",
+      body: "Included with the app. Nothing to configure.",
+      render: () => `
+        <div class="card">
+          <h2>English core</h2>
+          <p>30,000 entries · bundled</p>
+          <div class="row"><span class="pill ok">installed</span></div>
+        </div>
+        <div class="card">
+          <h2>Chinese dictionary</h2>
+          <p>About 4 MB · 130k words</p>
+          <div class="row"><span class="pill ok">installed in this demo</span></div>
+        </div>
+        <div class="card">
+          <h2>Full English dictionary</h2>
+          <p>About 42 MB · 770k entries · optional</p>
+          <div class="row"><span class="pill">not installed</span></div>
+        </div>`
+    },
+    {
+      title: "Connect a model",
+      body: "Souzi asks one model to write entries. Test it before you continue.",
+      render: () => `
+        <div class="card">
+          <div class="field">
+            <label>Provider</label>
+            <select id="ob-provider">
+              <option value="https://opencode.ai/zen/go/v1">OpenCode Go</option>
+              <option value="https://api.deepseek.com/v1">DeepSeek</option>
+              <option value="https://api.openai.com/v1">OpenAI</option>
+              <option value="http://127.0.0.1:11434/v1">Ollama (local)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Model</label>
+            <input id="ob-model" value="deepseek-v4.1-flash" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>API key</label>
+            <input id="ob-key" type="password" placeholder="sk-…" autocomplete="off">
+          </div>
+          <div class="row">
+            <button class="secondary" id="ob-test" type="button">Test connection</button>
+            <span class="test-out" id="ob-out"></span>
+          </div>
+        </div>
+        <p class="field" style="color:var(--muted);font-size:12px">
+          This prototype keeps the key on the local server; the app stores it in Android Keystore.
+        </p>`
+    }
+  ];
+
+  const step = steps[state.step];
+  app.innerHTML = `
+    <div class="onboard">
+      <div class="steps">${steps.map((_, index) => `<span class="${index <= state.step ? "on" : ""}"></span>`).join("")}</div>
+      <h1>${esc(step.title)}</h1>
+      <p>${esc(step.body)}</p>
+      ${step.render()}
+      <div class="grow"></div>
+      <div class="foot">
+        ${state.step > 0 ? `<button class="secondary" id="ob-back">Back</button>` : ""}
+        <button class="primary" id="ob-next">${state.step === steps.length - 1 ? "Start" : "Continue"}</button>
+      </div>
+    </div>`;
+
+  document.getElementById("ob-next").addEventListener("click", () => {
+    if (state.step === steps.length - 1) {
+      state.onboarded = true;
+      store.set("souzi-proto-onboarded", true);
+      home();
+      return;
+    }
+    state.step += 1;
+    onboarding();
+  });
+  document.getElementById("ob-back")?.addEventListener("click", () => {
+    state.step -= 1;
+    onboarding();
+  });
+  document.getElementById("ob-test")?.addEventListener("click", async () => {
+    const out = document.getElementById("ob-out");
+    out.className = "test-out";
+    out.textContent = "Running a real entry…";
+    const started = performance.now();
+    try {
+      const response = await fetch("/api/core", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ term: "serendipity", direction: "en" })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || response.status);
+      out.className = "test-out ok";
+      out.textContent = `Works · ${Math.round(performance.now() - started)} ms · ${data.entry.senses.length} sense(s)`;
+    } catch (error) {
+      out.className = "test-out fail";
+      out.textContent = `Failed · ${error.message}`;
+    }
   });
 }
 
-function pushRecent(term) {
-  state.recents = [term, ...state.recents.filter((item) => item !== term)].slice(0, 8);
-  localStorage.setItem("souzi-proto-recents", JSON.stringify(state.recents));
-}
-
+/* ================= home / search ================= */
 function home() {
   state.stack = [];
-  view.innerHTML = `
-    <section class="hero">
-      <h1>Look up any word.</h1>
-      <p>The entry is written for you, right now — senses, examples, collocations, the lot.</p>
-    </section>
-    <form class="search" id="searchForm">
-      <div class="search-wrap">
-        <input id="term" placeholder="English or 中文…" autocomplete="off" autofocus>
-        <div class="suggest" id="suggest"></div>
+  state.query = "";
+  renderHome();
+  requestAnimationFrame(() => document.getElementById("search")?.focus());
+}
+
+function renderHome() {
+  const typing = state.query.trim().length > 0;
+  app.innerHTML = `
+    <header class="top">
+      <div class="brand"><span class="brand-mark">字</span> Souzi</div>
+      <div class="status">
+        <button id="offline" class="${state.offline ? "on" : ""}">${state.offline ? "Offline" : "AI on"}</button>
       </div>
-      <button type="submit">Look up</button>
-    </form>
+    </header>
+    <main>
+      ${typing ? "" : `
+        <section class="home-brand">
+          <div class="mark">字</div>
+          <h1>Souzi</h1>
+          <p>搜字 · look up any word</p>
+        </section>`}
+      <div class="searchbar ${typing ? "has-text" : ""}">
+        <span class="icon">⌕</span>
+        <input id="search" placeholder="English or 中文…" autocomplete="off"
+               value="${esc(state.query)}" aria-label="Search">
+        <button class="clear" id="clear" aria-label="Clear">✕</button>
+      </div>
+      <div id="content">${typing ? suggestionView() : homeView()}</div>
+    </main>`;
+
+  const input = document.getElementById("search");
+  input.addEventListener("input", onInput);
+  input.addEventListener("keydown", onKey);
+  document.getElementById("clear").addEventListener("click", () => {
+    state.query = "";
+    state.suggestions = [];
+    state.active = -1;
+    renderHome();
+    document.getElementById("search").focus();
+  });
+  document.getElementById("offline").addEventListener("click", () => {
+    state.offline = !state.offline;
+    store.set("souzi-proto-offline", state.offline);
+    renderHome();
+  });
+  bindHomeActions();
+  if (typing) input.setSelectionRange(input.value.length, input.value.length);
+}
+
+function homeView() {
+  return `
+    <div class="section-head"><h2>Try</h2></div>
     <div class="chips">
       ${["serendipity","labubu","run","ubiquitous","打卡","内卷"].map((w) => `<button class="chip" data-term="${w}">${w}</button>`).join("")}
     </div>
     ${state.recents.length ? `
-      <section class="recent">
-        <p class="label">Recent</p>
-        <div class="recent-list">
-          ${state.recents.map((w) => `<button data-term="${esc(w)}"><span>${esc(w)}</span><small>${hasHan(w) ? "中文" : "English"}</small></button>`).join("")}
-        </div>
-      </section>` : ""}
+      <div class="section-head"><h2>Recent</h2><button id="clear-recents">Clear</button></div>
+      <div class="recent-list">
+        ${state.recents.map((term) => `
+          <div class="recent-row">
+            <button class="term" data-term="${esc(term)}"><span>${esc(term)}</span><small>${hasHan(term) ? "中文" : "English"}</small></button>
+            <button class="remove" data-remove="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>
+          </div>`).join("")}
+      </div>` : `
+      <p class="empty-suggest" style="margin-top:22px">Look up a word and it will be remembered here.</p>`}
   `;
-  document.getElementById("searchForm").addEventListener("submit", (event) => {
+}
+
+function suggestionView() {
+  if (!state.suggestions.length) {
+    return `
+      <p class="suggest-head">No suggestion yet.</p>
+      <div class="suggest-actions">
+        <button id="generate-raw">Generate “${esc(state.query.trim())}” with AI →</button>
+      </div>`;
+  }
+  return `
+    <p class="suggest-head">Suggestions · content replaced as you type</p>
+    <div class="suggest-list">
+      ${state.suggestions.map((item, index) => `
+        <button class="suggest-row ${index === state.active ? "active" : ""}" data-suggest="${esc(item.term)}">
+          <span class="term">${esc(item.term)}</span>
+          <span class="gloss">${esc(item.note || "")}</span>
+        </button>`).join("")}
+    </div>
+    <div class="suggest-actions">
+      <button id="generate-raw">Generate “${esc(state.query.trim())}” with AI →</button>
+    </div>`;
+}
+
+function onInput(event) {
+  state.query = event.target.value;
+  state.active = -1;
+  clearTimeout(suggestTimer);
+  const query = state.query.trim();
+  if (!query) {
+    state.suggestions = [];
+    renderHome();
+    document.getElementById("search").focus();
+    return;
+  }
+  suggestTimer = setTimeout(async () => {
+    try {
+      const response = await fetch(`/api/suggest?q=${encodeURIComponent(query)}`);
+      const data = await response.json();
+      state.suggestions = data.suggestions || [];
+    } catch {
+      state.suggestions = [];
+    }
+    if (state.query.trim() === query) {
+      document.getElementById("content").innerHTML = suggestionView();
+      bindHomeActions();
+    }
+  }, 120);
+}
+
+function onKey(event) {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (!state.suggestions.length) return;
     event.preventDefault();
-    const input = document.getElementById("term");
-    const active = document.querySelector(".suggest button.active");
-    const term = (active?.dataset.term || input.value).trim();
+    state.active = event.key === "ArrowDown"
+      ? (state.active + 1) % state.suggestions.length
+      : (state.active - 1 + state.suggestions.length) % state.suggestions.length;
+    document.getElementById("content").innerHTML = suggestionView();
+    bindHomeActions();
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    const term = state.active >= 0 ? state.suggestions[state.active]?.term : state.query.trim();
     if (term) open(term);
-  });
-  view.querySelectorAll("[data-term]").forEach((button) => {
+  } else if (event.key === "Escape") {
+    state.query = "";
+    renderHome();
+  }
+}
+
+function bindHomeActions() {
+  document.querySelectorAll("[data-term]").forEach((button) => {
     button.addEventListener("click", () => open(button.dataset.term));
   });
-  attachAutocomplete();
+  document.querySelectorAll("[data-suggest]").forEach((button) => {
+    button.addEventListener("click", () => open(button.dataset.suggest));
+  });
+  document.querySelectorAll("[data-remove]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      state.recents = state.recents.filter((term) => term !== button.dataset.remove);
+      store.set("souzi-proto-recents", state.recents);
+      renderHome();
+    });
+  });
+  document.getElementById("clear-recents")?.addEventListener("click", () => {
+    state.recents = [];
+    store.set("souzi-proto-recents", state.recents);
+    renderHome();
+  });
+  document.getElementById("generate-raw")?.addEventListener("click", () => {
+    const term = state.query.trim();
+    if (term) open(term);
+  });
 }
 
-let suggestTimer = null;
-let suggestIndex = -1;
-function attachAutocomplete() {
-  const input = document.getElementById("term");
-  const panel = document.getElementById("suggest");
-  let items = [];
-  const close = () => { panel.innerHTML = ""; items = []; suggestIndex = -1; };
-  const choose = (term) => { input.value = term; close(); open(term); };
-  input.addEventListener("input", () => {
-    clearTimeout(suggestTimer);
-    const query = input.value.trim();
-    if (!query) { close(); return; }
-    suggestTimer = setTimeout(async () => {
-      try {
-        const response = await fetch(`/api/suggest?q=${encodeURIComponent(query)}`);
-        const data = await response.json();
-        items = (data.suggestions || []).slice(0, 8);
-        suggestIndex = -1;
-        panel.innerHTML = items.map((item, index) =>
-          `<button type="button" data-term="${esc(item.term)}" data-index="${index}">
-             <span>${esc(item.term)}</span><small>${esc(item.note || "")}</small>
-           </button>`).join("");
-        panel.querySelectorAll("button").forEach((button) => {
-          button.addEventListener("mousedown", (event) => {
-            event.preventDefault();
-            choose(button.dataset.term);
-          });
-        });
-      } catch { close(); }
-    }, 140);
-  });
-  input.addEventListener("keydown", (event) => {
-    if (!items.length) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      suggestIndex = event.key === "ArrowDown"
-        ? (suggestIndex + 1) % items.length
-        : (suggestIndex - 1 + items.length) % items.length;
-      panel.querySelectorAll("button").forEach((button, index) => {
-        button.classList.toggle("active", index === suggestIndex);
-      });
-    } else if (event.key === "Enter" && suggestIndex >= 0) {
-      event.preventDefault();
-      choose(items[suggestIndex].term);
-    } else if (event.key === "Escape") {
-      close();
-    }
-  });
-  input.addEventListener("blur", () => setTimeout(close, 120));
-}
-
+/* ================= entry ================= */
 function open(term) {
   if (state.stack[state.stack.length - 1] !== term) state.stack.push(term);
-  pushRecent(term);
+  state.recents = [term, ...state.recents.filter((item) => item !== term)].slice(0, 8);
+  store.set("souzi-proto-recents", state.recents);
   renderEntry(term);
 }
 
@@ -325,20 +605,29 @@ function headerSkeleton(term) {
       <div class="shimmer sk-line w70"></div>
       <div class="shimmer sk-line w88"></div>
     </section>
-    <p class="pending"><span class="dot"></span> Writing the entry…</p>
-  `;
+    <p class="pending"><span class="dot"></span> Writing the entry…</p>`;
 }
 
 async function renderEntry(term) {
   const dir = directionOf(term);
-  view.innerHTML = `
-    <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
-    ${headerSkeleton(term)}
-  `;
+  app.innerHTML = `
+    <header class="top">
+      <div class="brand"><span class="brand-mark">字</span> Souzi</div>
+      <div class="status"><button id="offline" class="${state.offline ? "on" : ""}">${state.offline ? "Offline" : "AI on"}</button></div>
+    </header>
+    <main>
+      <button class="back" id="back">← Back</button>
+      ${headerSkeleton(term)}
+    </main>`;
   document.getElementById("back").addEventListener("click", () => {
     state.stack.pop();
     const previous = state.stack[state.stack.length - 1];
     if (previous) renderEntry(previous); else home();
+  });
+  document.getElementById("offline").addEventListener("click", () => {
+    state.offline = !state.offline;
+    store.set("souzi-proto-offline", state.offline);
+    renderEntry(term);
   });
 
   if (state.offline) {
@@ -346,20 +635,23 @@ async function renderEntry(term) {
       const response = await fetch(`/api/static?term=${encodeURIComponent(term)}&direction=${dir}`);
       const data = await response.json();
       if (!data.entry) {
-        view.innerHTML = `
-          <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
-          <div class="error">“${esc(term)}” is not in the offline dictionary. Turn off Offline to generate it.
-            <br><button class="ghost" id="retry">Generate online</button></div>`;
+        app.innerHTML = `
+          <header class="top"><div class="brand"><span class="brand-mark">字</span> Souzi</div></header>
+          <main>
+            <button class="back" id="back">← Back</button>
+            <div class="error">“${esc(term)}” is not in the offline dictionary. Turn AI on to generate it.
+              <br><button class="back" id="retry" style="margin-top:8px">Generate online</button></div>
+          </main>`;
         document.getElementById("back").addEventListener("click", () => { state.stack.pop(); home(); });
         document.getElementById("retry").addEventListener("click", () => {
-          state.offline = false; offlineToggle.classList.remove("on"); renderEntry(term);
+          state.offline = false; store.set("souzi-proto-offline", false); renderEntry(term);
         });
         return;
       }
       paint(data.entry, { offline: true, reused: [] }, null);
       return;
     } catch {
-      view.innerHTML = `<div class="error">Offline lookup failed.</div>`;
+      app.innerHTML = `<main><div class="error">Offline lookup failed.</div></main>`;
       return;
     }
   }
@@ -372,8 +664,12 @@ async function renderEntry(term) {
     });
     const core = await coreResponse.json();
     if (!coreResponse.ok) throw new Error(core.error || coreResponse.status);
-    const coreMs = Math.round(performance.now() - started);
-    paint(core.entry, { ms: coreMs, meta: core.meta, reused: core.reused || [], cached: core.cached }, "extras");
+    paint(core.entry, {
+      ms: Math.round(performance.now() - started),
+      meta: core.meta,
+      reused: core.reused || [],
+      cached: core.cached
+    }, "extras");
 
     const extrasStart = performance.now();
     const extrasResponse = await fetch("/api/extras", {
@@ -384,10 +680,12 @@ async function renderEntry(term) {
     if (!extrasResponse.ok) throw new Error(extras.error || extrasResponse.status);
     applyExtras(extras.extras, Math.round(performance.now() - extrasStart), term, dir);
   } catch (error) {
-    view.innerHTML = `
-      <button class="ghost" id="back" style="margin-bottom:12px">← Back</button>
-      <div class="error">Could not generate “${esc(term)}”.<br><small>${esc(error.message)}</small>
-        <br><button class="ghost" id="retry">Try again</button></div>`;
+    app.innerHTML = `
+      <main>
+        <button class="back" id="back">← Back</button>
+        <div class="error">Could not generate “${esc(term)}”.<br><small>${esc(error.message)}</small>
+          <br><button class="back" id="retry" style="margin-top:8px">Try again</button></div>
+      </main>`;
     document.getElementById("back").addEventListener("click", () => { state.stack.pop(); home(); });
     document.getElementById("retry").addEventListener("click", () => renderEntry(term));
   }
@@ -402,8 +700,8 @@ function paint(entry, info, extrasState) {
       ? `<ul class="examples">${sense.examples.map((example) => {
           const primary = dir === "zh" ? example.zh : example.en;
           const secondary = dir === "zh" ? example.en : example.zh;
-          return `<li><span class="en-line" ${dir === "zh" ? 'lang="zh-Hans"' : 'lang="en"'}>${highlight(entry.headword, primary)}</span>
-            <span class="zh-line" ${dir === "zh" ? 'lang="en"' : 'lang="zh-Hans"'}>${esc(secondary)}</span></li>`;
+          return `<li><span class="en-line">${highlight(entry.headword, primary)}</span>
+            <span class="zh-line">${esc(secondary)}</span></li>`;
         }).join("")}</ul>`
       : "";
     return `<section class="sense">
@@ -437,36 +735,41 @@ function paint(entry, info, extrasState) {
       <p class="pending" style="margin-top:10px"><span class="dot"></span> Adding collocations, synonyms and phrases…</p>
     </section>`;
 
-  view.innerHTML = `
-    <button class="ghost" id="back" style="margin-bottom:10px">← Back</button>
-    <div class="entry-head">
-      <div class="word-row">
-        <h1>${esc(entry.headword)}</h1>
-        ${entry.pinyin ? `<span class="pron">${esc(entry.pinyin)}</span>` : ""}
-        ${entry.phonetic ? `<span class="pron">/${esc(entry.phonetic)}/</span>` : ""}
+  app.innerHTML = `
+    <header class="top">
+      <div class="brand"><span class="brand-mark">字</span> Souzi</div>
+      <div class="status"><button id="offline" class="${state.offline ? "on" : ""}">${state.offline ? "Offline" : "AI on"}</button></div>
+    </header>
+    <main>
+      <button class="back" id="back">← Back</button>
+      <div class="entry-head">
+        <div class="word-row">
+          <h1>${esc(entry.headword)}</h1>
+          ${entry.pinyin ? `<span class="pron">${esc(entry.pinyin)}</span>` : ""}
+          ${entry.phonetic ? `<span class="pron">/${esc(entry.phonetic)}/</span>` : ""}
+        </div>
+        <div class="badges">
+          <span class="badge ${entry.offline ? "" : "ai"}">${entry.offline ? "offline copy" : "AI generated"}</span>
+          ${entry.kind && entry.kind !== "word" ? `<span class="badge">${esc(entry.kind)}</span>` : ""}
+          ${entry.confidence != null ? `<span class="badge ${low ? "low" : ""}">confidence ${Math.round(entry.confidence * 100)}%</span>` : ""}
+          ${info.cached ? `<span class="badge">cached</span>` : ""}
+          ${info.offline ? "" : `<span class="badge">${extrasState === "extras" ? "extras loading" : "complete"}</span>`}
+        </div>
+        ${caveat ? `<div class="caveat ${low ? "" : "note"}"><p lang="zh-Hans">${esc(caveat.zh)}</p><p lang="en">${esc(caveat.en)}</p></div>` : ""}
       </div>
-      <div class="badges">
-        <span class="badge ${entry.offline ? "" : "ai"}">${entry.offline ? "offline copy" : "AI generated"}</span>
-        ${entry.kind && entry.kind !== "word" ? `<span class="badge">${esc(entry.kind)}</span>` : ""}
-        ${entry.confidence != null ? `<span class="badge ${low ? "low" : ""}">confidence ${Math.round(entry.confidence * 100)}%</span>` : ""}
-        ${info.cached ? `<span class="badge">cached</span>` : ""}
-        ${info.offline ? "" : `<span class="badge">${extrasState === "extras" ? "extras loading" : "complete"}</span>`}
+      ${senses}
+      ${entry.offline ? "" : `<div class="more-row">
+        <button class="ghost" id="more">More examples</button>
+        <small>3 longer sentences, different situations</small>
+      </div>`}
+      <div id="extras">${extrasState === "extras" ? extrasSkeleton : ""}</div>
+      ${reused}
+      <div class="meta" id="meta">
+        ${entry.offline ? `<span>Bundled dictionary · no model call</span>` : `<span id="timing">core ${info.ms ?? info.meta?.ms ?? "?"} ms</span><span>${esc(info.meta?.model || "")}</span>`}
+        <span class="spacer"></span>
+        <button id="again">Regenerate</button>
       </div>
-      ${caveat ? `<div class="caveat ${low ? "" : "note"}"><p lang="zh-Hans">${esc(caveat.zh)}</p><p lang="en">${esc(caveat.en)}</p></div>` : ""}
-    </div>
-    ${senses}
-    ${entry.offline ? "" : `<div class="more-row">
-      <button class="ghost" id="more">More examples</button>
-      <small>3 longer sentences, different situations</small>
-    </div>`}
-    <div id="extras">${extrasState === "extras" ? extrasSkeleton : ""}</div>
-    ${reused}
-    <div class="meta" id="meta">
-      ${entry.offline ? `<span>Bundled dictionary · no model call</span>` : `<span id="timing">core ${info.ms ?? info.meta?.ms ?? "?"} ms</span><span>${esc(info.meta?.model || "")}</span>`}
-      <span class="spacer"></span>
-      <button id="again">Regenerate</button>
-    </div>
-  `;
+    </main>`;
 
   current = { entry, info, dir, extras: null, extrasMs: null, extrasState };
 
@@ -475,10 +778,35 @@ function paint(entry, info, extrasState) {
     const previous = state.stack[state.stack.length - 1];
     if (previous) renderEntry(previous); else home();
   });
+  document.getElementById("offline").addEventListener("click", () => {
+    state.offline = !state.offline;
+    store.set("souzi-proto-offline", state.offline);
+    renderEntry(entry.headword);
+  });
   document.getElementById("again").addEventListener("click", () => renderEntry(entry.headword));
-  const more = document.getElementById("more");
-  if (more) more.addEventListener("click", () => void moreExamples());
+  document.getElementById("more")?.addEventListener("click", () => void moreExamples());
   bindWordLinks();
+}
+
+const STOPWORDS = new Set(("a an the and or but if then than that this these those of to in on at by for with from as is are was were be been being do does did have has had will would can could should may might must not no nor so very too also just only out up down over under again more most some any all each every other such own same both few many much i you he she it we they me him her us them my your his its our their").split(" "));
+
+function highlight(term, text) {
+  const target = term.toLowerCase();
+  return String(text ?? "").split(/([A-Za-z][A-Za-z'-]*)/).map((part) => {
+    if (!/^[A-Za-z][A-Za-z'-]*$/.test(part)) return esc(part);
+    const lower = part.toLowerCase();
+    if (lower === target || lower === `${target}s` || lower === `${target}ed` || lower === `${target}ing`) {
+      return `<span class="wlink mark">${esc(part)}</span>`;
+    }
+    if (part.length < 3 || STOPWORDS.has(lower)) return esc(part);
+    return `<button class="wlink" data-term="${esc(lower)}">${esc(part)}</button>`;
+  }).join("");
+}
+
+function bindWordLinks() {
+  document.querySelectorAll(".wlink[data-term], .pills [data-term]").forEach((button) => {
+    button.addEventListener("click", () => open(button.dataset.term));
+  });
 }
 
 async function moreExamples() {
@@ -495,7 +823,6 @@ async function moreExamples() {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || response.status);
-    if (!entry.senses.length) return;
     entry.senses[0].examples = [...entry.senses[0].examples, ...data.examples];
     const savedExtras = current.extras;
     const savedMs = current.extrasMs;
@@ -539,15 +866,10 @@ function applyExtras(extras, ms, term, dir) {
   if (timing && current?.info?.ms) {
     timing.textContent = `core ${current.info.ms} ms · extras ${ms} ms`;
   }
-  const badges = document.querySelector(".badges");
-  if (badges) {
-    [...badges.querySelectorAll(".badge")].forEach((badge) => {
-      if (badge.textContent === "extras loading") badge.textContent = "complete";
-    });
-  }
+  document.querySelectorAll(".badge").forEach((badge) => {
+    if (badge.textContent === "extras loading") badge.textContent = "complete";
+  });
 }
-
-home();
 </script>
 </body>
 </html>

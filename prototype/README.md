@@ -12,6 +12,18 @@ LLM_API_KEY=… python3 prototype/server.py --port 8120
 
 The key stays on the machine; the browser never sees it.
 
+## Flow (mirrors the shipped app)
+
+1. **Boot splash** — brand mark and spinner while the app opens.
+2. **Onboarding** — welcome, offline dictionary cards, then model connection with a
+   real test call. Progress dots, Back/Continue, persisted completion.
+3. **Home** — brand header, large search field, "Try" chips, and recent lookups
+   (removable, clearable).
+4. **Typing replaces the content** — the home sections give way to a suggestion
+   list (English frequency-ranked, Chinese HSK-tagged) with keyboard navigation.
+5. **Entry** — the generated document, with word links, More examples, extras
+   skeleton and offline fallback.
+
 ## What it demonstrates
 
 - **Search → generation.** Any term opens an entry written on the spot, with the
