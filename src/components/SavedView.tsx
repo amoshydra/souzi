@@ -15,7 +15,7 @@ export function SavedView({
   favorites: UserWord[];
   englishFavorites: EnglishSavedWord[];
   onOpenSimp: (simp: string) => void;
-  onOpenEnglish: (id: number) => void;
+  onOpenEnglish: (id: number, word: string) => void;
   onRemove: (simp: string) => void;
   onRemoveEnglish: (key: string) => void;
   onBrowse: () => void;
@@ -114,7 +114,7 @@ export function SavedView({
                     <button
                       type="button"
                       className="saved-main"
-                      onClick={() => onOpenEnglish(item.id)}
+                      onClick={() => onOpenEnglish(item.id, item.word)}
                     >
                       <span className="saved-head">
                         <span className="en-word saved-en-word" lang="en">

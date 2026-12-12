@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Copy, Loader2, RefreshCw, Volume2 } from "lucide-react";
+import { ArrowLeft, Copy, Loader2, RefreshCw, Star, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   hydrateAiProvider,
@@ -17,7 +17,17 @@ import {
   regenerateEntry,
   reportEntry,
 } from "../lib/ai-entry-service";
-import type { ReusedExample } from "../lib/db";
+import {
+  addEnglishHistory,
+  addHistory,
+  getDB,
+  getEnglishEntryByWord,
+  getEntryBySimp,
+  isFavorite,
+  toggleEnglishFavorite,
+  toggleFavorite,
+  type ReusedExample,
+} from "../lib/db";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { speakChinese, speakEnglish } from "../lib/speech";
 
@@ -53,6 +63,7 @@ export function LookupView({
   onOpenLookup,
   onOpenSettings,
   onSearchOffline,
+  onSavedChange,
   onToast,
 }: {
   term: string;
@@ -60,6 +71,7 @@ export function LookupView({
   onOpenLookup: (term: string) => void;
   onOpenSettings: () => void;
   onSearchOffline: (term: string) => void;
+  onSavedChange?: () => void;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -76,6 +88,8 @@ export function LookupView({
   const [error, setError] = useState<string | null>(null);
   const [moreBusy, setMoreBusy] = useState<number | null>(null);
   const [status, setStatus] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [canSave, setCanSave] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -138,6 +152,60 @@ export function LookupView({
       active = false;
     };
   }, [term, direction, t]);
+
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      if (isHan(term)) {
+        const local = await getEntryBySimp(term);
+        if (!active || !local) return;
+        setCanSave(true);
+        setSaved(await isFavorite(local.simp));
+      } else {
+        const local = await getEnglishEntryByWord(term);
+        if (!active || !local) return;
+        setCanSave(true);
+        const db = await getDB();
+        setSaved(Boolean(await db.get("englishFavorites", local.word.toLowerCase())));
+      }
+    };
+    void check();
+    return () => {
+      active = false;
+    };
+  }, [term]);
+
+  useEffect(() => {
+    if (!entry) return;
+    const remember = async () => {
+      if (isHan(term)) {
+        const local = await getEntryBySimp(term);
+        if (local) await addHistory(local);
+      } else {
+        const local = await getEnglishEntryByWord(term);
+        if (local) await addEnglishHistory(local);
+      }
+    };
+    void remember();
+  }, [entry, term]);
+
+  const toggleSave = async () => {
+    if (isHan(term)) {
+      const local = await getEntryBySimp(term);
+      if (!local) return onToast(t("toast.wordNotFound"), "error");
+      const next = await toggleFavorite(local);
+      setSaved(next);
+      onToast(next ? t("entry.saved") : t("entry.save"));
+      onSavedChange?.();
+    } else {
+      const local = await getEnglishEntryByWord(term);
+      if (!local) return onToast(t("toast.wordNotFound"), "error");
+      const next = await toggleEnglishFavorite(local);
+      setSaved(next);
+      onToast(next ? t("entry.saved") : t("entry.save"));
+      onSavedChange?.();
+    }
+  };
 
   const primaryLang = zhLocale ? "zh" : "en";
   const secondaryLang = primaryLang === "en" ? "zh" : "en";
@@ -301,6 +369,18 @@ export function LookupView({
         )}
         {entry && (
           <div className="entry-actions lookup-actions">
+            {canSave && (
+              <button
+                type="button"
+                className={`button button-secondary entry-action ${saved ? "entry-action-saved" : ""}`}
+                aria-pressed={saved}
+                aria-label={saved ? t("a11y.savedRemove") : t("a11y.saveWord")}
+                onClick={() => void toggleSave()}
+              >
+                <Star size={18} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+                <span>{saved ? t("entry.saved") : t("entry.save")}</span>
+              </button>
+            )}
             <button
               type="button"
               className="button button-secondary entry-action"

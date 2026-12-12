@@ -678,11 +678,17 @@ export function SearchPage({
                     <button
                       type="button"
                       className="history-main"
-                      onClick={() =>
+                      onClick={() => {
+                        const term =
+                          item.kind === "zh" ? item.data.simp : item.data.word;
+                        if (aiProvider && term) {
+                          onOpenLookup?.(term);
+                          return;
+                        }
                         item.kind === "zh"
                           ? onOpenSimp(item.data.simp)
-                          : onOpenEnglish(item.data.id)
-                      }
+                          : onOpenEnglish(item.data.id);
+                      }}
                     >
                       {item.kind === "zh" ? (
                         <>

@@ -40,6 +40,7 @@ import { ChineseDownloadBanner } from "./components/ChineseDownloadBanner";
 import { PendingPacksCard } from "./components/PendingPacksCard";
 import { SearchPage } from "./components/SearchPage";
 import { applyUiScale } from "./lib/ui-scale";
+import { loadAiProvider } from "./lib/ai-provider";
 import { InstallView } from "./components/InstallView";
 import { SetupView } from "./components/SetupView";
 import { Logo } from "./components/Logo";
@@ -732,6 +733,10 @@ export default function App() {
                 }
                 navigate({ name: "search" });
               }}
+              onSavedChange={() => {
+                void refreshFavorites();
+                void refreshEnglishFavorites();
+              }}
               onToast={showToast}
             />
           ) : route.name === "entry" ? (
@@ -764,8 +769,20 @@ export default function App() {
             <SavedView
               favorites={favorites}
               englishFavorites={englishFavorites}
-              onOpenSimp={openSimp}
-              onOpenEnglish={openEnglish}
+              onOpenSimp={(simp) => {
+                if (loadAiProvider()) {
+                  navigate({ name: "lookup", term: simp });
+                } else {
+                  void openSimp(simp);
+                }
+              }}
+              onOpenEnglish={(id, word) => {
+                if (loadAiProvider()) {
+                  navigate({ name: "lookup", term: word });
+                } else {
+                  openEnglish(id);
+                }
+              }}
               onRemove={async (simp) => {
                 await removeFavorite(simp);
                 await refreshFavorites();
