@@ -5,11 +5,17 @@ function entry(overrides: Partial<AiEntry> = {}): AiEntry {
   return {
     kind: "word",
     headword: "serendipity",
-    senses: [{ pos: "n.", zh: "意外发现美好事物的运气", en: "a happy accident" }],
-    examples: [
-      { en: "Finding this cafe was pure serendipity.", zh: "找到这家咖啡馆纯属意外之喜。" },
-      { en: "She credits serendipity for meeting her mentor.", zh: "她把遇见导师归功于机缘巧合。" },
-      { en: "Science often advances through serendipity.", zh: "科学常常靠偶然的发现而进步。" },
+    senses: [
+      {
+        pos: "n.",
+        zh: "意外发现美好事物的运气",
+        en: "a happy accident",
+        examples: [
+          { en: "Finding this cafe was pure serendipity.", zh: "找到这家咖啡馆纯属意外之喜。" },
+          { en: "She credits serendipity for meeting her mentor.", zh: "她把遇见导师归功于机缘巧合。" },
+          { en: "Science often advances through serendipity.", zh: "科学常常靠偶然的发现而进步。" },
+        ],
+      },
     ],
     collocations: [
       { en: "pure serendipity", zh: "纯粹的机缘" },
@@ -30,7 +36,7 @@ function entry(overrides: Partial<AiEntry> = {}): AiEntry {
 }
 
 describe("validateAiEntry", () => {
-  it("accepts a complete entry", () => {
+  it("accepts a complete sense-tagged entry", () => {
     const result = validateAiEntry("serendipity", entry());
     expect(result.pass).toBe(true);
     expect(result.errorCount).toBe(0);
@@ -38,7 +44,7 @@ describe("validateAiEntry", () => {
 
   it("rejects Chinese translations that leak unquoted English", () => {
     const broken = entry();
-    broken.examples[0].zh = "找到这家 cafe 纯属意外之喜。";
+    broken.senses[0].examples[0].zh = "找到这家 cafe 纯属意外之喜。";
     const result = validateAiEntry("serendipity", broken);
     expect(result.pass).toBe(false);
     expect(result.issues.some((issue) => issue.code === "example-latin")).toBe(true);
@@ -46,7 +52,7 @@ describe("validateAiEntry", () => {
 
   it("allows quoted English inside Chinese", () => {
     const quoted = entry();
-    quoted.examples[0].zh = "“serendipity”这个词很难翻译。";
+    quoted.senses[0].examples[0].zh = "“serendipity”这个词很难翻译。";
     expect(validateAiEntry("serendipity", quoted).pass).toBe(true);
   });
 
@@ -54,14 +60,6 @@ describe("validateAiEntry", () => {
     const result = validateAiEntry("serendipity", entry({ headword: "luck" }));
     expect(result.pass).toBe(false);
     expect(result.issues.some((issue) => issue.code === "headword")).toBe(true);
-  });
-
-  it("rejects an entry without a bilingual caveat", () => {
-    const result = validateAiEntry(
-      "serendipity",
-      entry({ caveat: { en: "", zh: "" } as AiEntry["caveat"] }),
-    );
-    expect(result.pass).toBe(true);
   });
 
   it("treats low confidence as a warning, not a failure", () => {
@@ -72,11 +70,23 @@ describe("validateAiEntry", () => {
 
   it("rejects examples that never use the term", () => {
     const wrong = entry();
-    wrong.examples = wrong.examples.map((example) => ({
-      en: example.en.replace("serendipity", "luck"),
-      zh: example.zh,
-    }));
+    wrong.senses = [
+      {
+        ...wrong.senses[0],
+        examples: wrong.senses[0].examples.map((example) => ({
+          en: example.en.replace("serendipity", "luck"),
+          zh: example.zh,
+        })),
+      },
+    ];
     const result = validateAiEntry("serendipity", wrong);
     expect(result.issues.some((issue) => issue.code === "example-term")).toBe(true);
+  });
+
+  it("rejects a sense with no examples", () => {
+    const empty = entry();
+    empty.senses[0].examples = [];
+    const result = validateAiEntry("serendipity", empty);
+    expect(result.issues.some((issue) => issue.code === "sense-examples")).toBe(true);
   });
 });

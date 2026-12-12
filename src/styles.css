@@ -4629,3 +4629,107 @@ html:lang(zh) .en-match-kind {
   color: var(--muted);
   font-size: 0.75rem;
 }
+
+.ai-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--jade);
+  border-radius: 10px;
+  background: var(--surface);
+  margin-bottom: 16px;
+}
+
+.ai-banner p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ai-sense-block {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ai-sense-block:last-child {
+  border-bottom: 0;
+}
+
+.ai-sense-pos {
+  font-weight: 600;
+  margin-right: 8px;
+}
+
+.ai-entry-skeleton {
+  min-height: 90px;
+}
+
+.ai-reused {
+  border-left: 2px solid var(--line-strong);
+  padding-left: 14px;
+}
+
+.ai-source {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-top: 2px;
+}
+
+.ai-footer-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.ai-insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+
+.ai-insights div {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.ai-insights dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ai-insights dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.ai-report-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.ai-report-list li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ai-report-meta {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+}

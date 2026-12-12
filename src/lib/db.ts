@@ -67,10 +67,25 @@ interface SouziDB extends DBSchema {
     key: string;
     value: { term: string; entry: unknown; meta: unknown; savedAt: number };
   };
+  aiReports: {
+    key: string;
+    value: {
+      id: string;
+      term: string;
+      reason: string;
+      entry: unknown;
+      model: string;
+      savedAt: number;
+    };
+  };
+  exampleIndex: {
+    key: string;
+    value: { word: string; items: { en: string; zh: string; source: string }[] };
+  };
 }
 
 const DB_NAME = "souzi";
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 let dbPromise: Promise<IDBPDatabase<SouziDB>> | null = null;
 let cachedIndex: SearchIndex | null = null;
@@ -120,6 +135,12 @@ export function getDB(): Promise<IDBPDatabase<SouziDB>> {
         }
         if (!db.objectStoreNames.contains("aiEntries")) {
           db.createObjectStore("aiEntries", { keyPath: "term" });
+        }
+        if (!db.objectStoreNames.contains("aiReports")) {
+          db.createObjectStore("aiReports", { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains("exampleIndex")) {
+          db.createObjectStore("exampleIndex", { keyPath: "word" });
         }
       },
     });
@@ -581,4 +602,100 @@ export async function getAiEntry(term: string): Promise<StoredAiEntry | undefine
 export async function putAiEntry(value: StoredAiEntry): Promise<void> {
   const db = await getDB();
   await db.put("aiEntries", value);
+}
+
+export type StoredAiReport = {
+  id: string;
+  term: string;
+  reason: string;
+  entry: unknown;
+  model: string;
+  savedAt: number;
+};
+
+export async function listAiEntries(): Promise<
+  { term: string; entry: unknown; meta: unknown; savedAt: number }[]
+> {
+  const db = await getDB();
+  return db.getAll("aiEntries");
+}
+
+export async function countAiEntries(): Promise<number> {
+  const db = await getDB();
+  return db.count("aiEntries");
+}
+
+export async function putAiReport(value: StoredAiReport): Promise<void> {
+  const db = await getDB();
+  await db.put("aiReports", value);
+}
+
+export async function listAiReports(): Promise<StoredAiReport[]> {
+  const db = await getDB();
+  return db.getAll("aiReports");
+}
+
+export async function deleteAiReport(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete("aiReports", id);
+}
+
+export type ReusedExample = { en: string; zh: string; source: string };
+
+/**
+ * Index every generated sentence by the words it contains, so a later lookup
+ * of any of those words can reuse it without another model call.
+ */
+export async function indexGeneratedExamples(
+  source: string,
+  examples: { en: string; zh: string }[],
+  limitPerWord = 12,
+): Promise<void> {
+  if (!examples.length) return;
+  const db = await getDB();
+  const words = new Map<string, ReusedExample[]>();
+  for (const example of examples) {
+    const seen = new Set<string>();
+    for (const raw of example.en.toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? []) {
+      const word = raw.replace(/'s$/, "");
+      if (seen.has(word)) continue;
+      seen.add(word);
+      const list = words.get(word) ?? [];
+      list.push({ en: example.en, zh: example.zh, source });
+      words.set(word, list);
+    }
+  }
+  const tx = db.transaction("exampleIndex", "readwrite");
+  for (const [word, items] of words) {
+    const existing = (await tx.store.get(word))?.items ?? [];
+    const seen = new Set(existing.map((item) => item.en));
+    const merged = [...existing];
+    for (const item of items) {
+      if (seen.has(item.en)) continue;
+      seen.add(item.en);
+      merged.push(item);
+    }
+    await tx.store.put({ word, items: merged.slice(-limitPerWord) });
+  }
+  await tx.done;
+}
+
+export async function reuseExamples(
+  word: string,
+  exclude: string[],
+  limit = 3,
+): Promise<ReusedExample[]> {
+  const db = await getDB();
+  const record = await db.get("exampleIndex", word.toLowerCase());
+  if (!record) return [];
+  const seen = new Set(exclude.map((text) => text.trim().toLowerCase()));
+  const out: ReusedExample[] = [];
+  for (const item of record.items) {
+    const key = item.en.trim().toLowerCase();
+    if (seen.has(key) || item.source === word.toLowerCase()) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+  return out;
 }

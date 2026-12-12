@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AI_PROVIDER_PRESETS,
   fetchAiModels,
+  hydrateAiProvider,
   loadAiProvider,
   saveAiProvider,
   testAiProvider,
@@ -30,6 +31,17 @@ export function AiProviderCard({
   const [validation, setValidation] = useState<AiValidation | null>(null);
   const [tested, setTested] = useState(false);
 
+  useEffect(() => {
+    void hydrateAiProvider().then(() => {
+      const current = loadAiProvider();
+      if (current) {
+        setBaseUrl(current.baseUrl);
+        setModel(current.model);
+        setApiKey(current.apiKey);
+      }
+    });
+  }, []);
+
   const config: AiProviderConfig = { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() };
 
   const loadModels = async () => {
@@ -52,14 +64,14 @@ export function AiProviderCard({
     setStatus(t("ai.testing"));
     setValidation(null);
     try {
-      const { validation: result, result: entry } = await testAiProvider(config);
+      const { core, validation: result } = await testAiProvider(config);
       setValidation(result);
       setStatus(
         result.pass
           ? t("ai.connected")
           : t("ai.invalid", { count: result.errorCount }),
       );
-      if (result.pass && entry.entry.confidence < 0.4) {
+      if (result.pass && core.entry.confidence < 0.4) {
         setStatus(t("ai.connectedLowConfidence"));
       }
     } catch (error) {
@@ -71,9 +83,10 @@ export function AiProviderCard({
   };
 
   const save = () => {
-    saveAiProvider(config);
-    setStatus(t("ai.saved"));
-    onSaved?.();
+    void saveAiProvider(config).then(() => {
+      setStatus(t("ai.saved"));
+      onSaved?.();
+    });
   };
 
   return (

@@ -25,14 +25,19 @@ import {
   removeHistory,
 } from "../lib/db";
 import {
+  hydrateAiProvider,
   isCorsFailure,
   loadAiProvider,
-  normalizeAiTerm,
-  requestAiEntry,
-  validateAiEntry,
   type AiEntry,
+  type AiMeta,
   type AiProviderConfig,
 } from "../lib/ai-provider";
+import {
+  generateEntry,
+  regenerateEntry,
+  reportEntry,
+} from "../lib/ai-entry-service";
+import type { ReusedExample } from "../lib/db";
 import { AiEntryCard } from "./AiEntryCard";
 import {
   englishFrequency,
@@ -81,6 +86,7 @@ export function SearchPage({
   onOpenSimp,
   onAbout,
   onToast,
+  onOpenSettings,
   homePrompt,
 }: {
   index: SearchIndex | null;
@@ -92,6 +98,7 @@ export function SearchPage({
   onOpenSimp: (simp: string) => void;
   onAbout: () => void;
   onToast: (message: string, tone?: "default" | "error") => void;
+  onOpenSettings?: () => void;
   homePrompt?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -113,11 +120,17 @@ export function SearchPage({
   const [showSearchSpinner, setShowSearchSpinner] = useState(false);
   const [history, setHistory] = useState<RecentItem[]>([]);
   const [examples, setExamples] = useState<string[]>([]);
-  const [aiProvider] = useState<AiProviderConfig | null>(() => loadAiProvider());
+  const [aiProvider, setAiProvider] = useState<AiProviderConfig | null>(() => loadAiProvider());
   const [aiEntry, setAiEntry] = useState<AiEntry | null>(null);
-  const [aiModel, setAiModel] = useState<string | undefined>(undefined);
+  const [aiMeta, setAiMeta] = useState<AiMeta | null>(null);
+  const [aiReused, setAiReused] = useState<ReusedExample[]>([]);
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiExtrasLoading, setAiExtrasLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void hydrateAiProvider().then(() => setAiProvider(loadAiProvider()));
+  }, []);
   const [spellingSuggestion, setSpellingSuggestion] = useState<{
     query: string;
     words: string[];
@@ -138,25 +151,20 @@ export function SearchPage({
 
   const generateAiEntry = async () => {
     if (!aiProvider || !trimmedQuery) return;
-    const term = normalizeAiTerm(trimmedQuery);
     setAiLoading(true);
+    setAiExtrasLoading(false);
     setAiError(null);
+    setAiEntry(null);
+    setAiReused([]);
     try {
-      const cached = await getAiEntry(term);
-      if (cached) {
-        setAiEntry(cached.entry as AiEntry);
-        setAiModel((cached.meta as { model?: string } | undefined)?.model);
-        return;
-      }
-      const { entry, meta } = await requestAiEntry(aiProvider, term);
-      const validation = validateAiEntry(term, entry);
-      setAiEntry(entry);
-      setAiModel(meta.model);
-      if (validation.pass) {
-        await putAiEntry({ term, entry, meta, savedAt: Date.now() });
-      } else {
-        setAiError(t("ai.failed"));
-      }
+      const result = await generateEntry(aiProvider, trimmedQuery, (phase, entry) => {
+        setAiEntry(entry);
+        if (phase === "core") setAiExtrasLoading(true);
+        if (phase === "extras") setAiExtrasLoading(false);
+      });
+      setAiEntry(result.entry);
+      setAiMeta(result.meta);
+      setAiReused(result.reused);
     } catch (error) {
       setAiError(
         isCorsFailure(error)
@@ -167,8 +175,36 @@ export function SearchPage({
       );
     } finally {
       setAiLoading(false);
+      setAiExtrasLoading(false);
     }
   };
+
+  const regenerateAiEntry = async () => {
+    if (!aiProvider || !trimmedQuery) return;
+    setAiLoading(true);
+    setAiExtrasLoading(false);
+    try {
+      const result = await regenerateEntry(aiProvider, trimmedQuery, (phase, entry) => {
+        setAiEntry(entry);
+        if (phase === "core") setAiExtrasLoading(true);
+        if (phase === "extras") setAiExtrasLoading(false);
+      });
+      setAiEntry(result.entry);
+      setAiMeta(result.meta);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAiLoading(false);
+      setAiExtrasLoading(false);
+    }
+  };
+
+  const reportAiEntry = async () => {
+    if (!aiEntry || !trimmedQuery) return;
+    await reportEntry(trimmedQuery, aiEntry, aiMeta?.model ?? "", "user flagged");
+    onToast(t("ai.reported"));
+  };
+
 
   useEffect(() => {
     if (!hasQuery || searching) {
@@ -548,6 +584,22 @@ export function SearchPage({
         {announcement}
       </p>
 
+      {!aiProvider && (
+        <div className="ai-banner" role="status">
+          <div>
+            <strong>{t("ai.bannerTitle")}</strong>
+            <p>{t("ai.bannerBody")}</p>
+          </div>
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={onOpenSettings}
+          >
+            {t("ai.openSettings")}
+          </button>
+        </div>
+      )}
+
       {hasQuery ? (
         <section
           className="results-section"
@@ -604,7 +656,16 @@ export function SearchPage({
             </div>
           )}
 
-          {aiEntry && <AiEntryCard entry={aiEntry} model={aiModel} />}
+          {aiEntry && (
+            <AiEntryCard
+              entry={aiEntry}
+              model={aiMeta?.model}
+              reused={aiReused}
+              regenerating={aiLoading || aiExtrasLoading}
+              onRegenerate={() => void regenerateAiEntry()}
+              onReport={() => void reportAiEntry()}
+            />
+          )}
 
           {aiLoading && (
             <div className="ai-loading">
