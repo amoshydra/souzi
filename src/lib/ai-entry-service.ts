@@ -7,6 +7,7 @@
 import {
   flattenExamples,
   normalizeAiTerm,
+  type AiDirection,
   requestAiCore,
   requestAiExtras,
   type AiEntry,
@@ -30,10 +31,16 @@ export type GeneratedEntry = {
   cached: boolean;
 };
 
+function cacheKey(term: string, direction: AiDirection): string {
+  const normalized = normalizeAiTerm(term);
+  return direction === "zh" ? `zh:${normalized}` : normalized;
+}
+
 export async function cachedEntry(
   term: string,
+  direction: AiDirection = "en",
 ): Promise<GeneratedEntry | null> {
-  const normalized = normalizeAiTerm(term);
+  const normalized = cacheKey(term, direction);
   const record = await getAiEntry(normalized);
   if (!record || !record.entry) return null;
   const entry = record.entry as AiEntry;
@@ -50,11 +57,12 @@ export function generateEntry(
   config: AiProviderConfig,
   term: string,
   onPhase?: (phase: "core" | "extras", entry: AiEntry) => void,
+  direction: AiDirection = "en",
 ): Promise<GeneratedEntry> {
-  const key = normalizeAiTerm(term);
+  const key = cacheKey(term, direction);
   const existing = inFlight.get(key);
   if (existing) return existing;
-  const promise = runGenerate(config, term, onPhase).finally(() => {
+  const promise = runGenerate(config, term, onPhase, direction).finally(() => {
     inFlight.delete(key);
   });
   inFlight.set(key, promise);
@@ -64,10 +72,11 @@ export function generateEntry(
 async function runGenerate(
   config: AiProviderConfig,
   term: string,
-  onPhase?: (phase: "core" | "extras", entry: AiEntry) => void,
+  onPhase: ((phase: "core" | "extras", entry: AiEntry) => void) | undefined,
+  direction: AiDirection,
 ): Promise<GeneratedEntry> {
-  const normalized = normalizeAiTerm(term);
-  const cached = await cachedEntry(normalized);
+  const normalized = cacheKey(term, direction);
+  const cached = await cachedEntry(term, direction);
   if (cached && cached.entry.senses?.length) {
     recordCacheHit();
     recordReuse(cached.reused.length);
@@ -77,7 +86,7 @@ async function runGenerate(
   const reused = await reuseExamples(normalized, []);
   recordReuse(reused.length);
 
-  const core = await requestAiCore(config, normalized);
+  const core = await requestAiCore(config, term, direction);
   recordCore(core.meta);
   await putAiEntry({
     term: normalized,
@@ -88,7 +97,7 @@ async function runGenerate(
   onPhase?.("core", core.entry);
 
   try {
-    const extras = await requestAiExtras(config, normalized);
+    const extras = await requestAiExtras(config, term, direction);
     recordExtras(extras.meta);
     const merged: AiEntry = { ...core.entry, ...extras.entry };
     await putAiEntry({
@@ -110,16 +119,17 @@ export async function regenerateEntry(
   config: AiProviderConfig,
   term: string,
   onPhase?: (phase: "core" | "extras", entry: AiEntry) => void,
+  direction: AiDirection = "en",
 ): Promise<GeneratedEntry> {
-  const normalized = normalizeAiTerm(term);
+  const normalized = cacheKey(term, direction);
   const record = await getAiEntry(normalized);
   const reused = await reuseExamples(normalized, []);
   void record;
-  const core = await requestAiCore(config, normalized);
+  const core = await requestAiCore(config, term, direction);
   recordCore(core.meta);
   await putAiEntry({ term: normalized, entry: core.entry, meta: core.meta, savedAt: Date.now() });
   onPhase?.("core", core.entry);
-  const extras = await requestAiExtras(config, normalized);
+  const extras = await requestAiExtras(config, term, direction);
   recordExtras(extras.meta);
   const merged: AiEntry = { ...core.entry, ...extras.entry };
   await putAiEntry({ term: normalized, entry: merged, meta: extras.meta, savedAt: Date.now() });

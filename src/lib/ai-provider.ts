@@ -32,9 +32,12 @@ export type AiPair = { en: string; zh: string };
 export type AiWord = { word: string; note?: string };
 export type AiFamily = { word: string; pos?: string; zh?: string };
 
+export type AiDirection = "en" | "zh";
+
 export type AiEntry = {
   kind: string;
   headword: string;
+  pinyin?: string;
   senses: AiSense[];
   collocations: AiPair[];
   synonyms: AiWord[];
@@ -105,6 +108,31 @@ Rules:
 - If unsure, give the best guess, set confidence below 0.4 and explain the doubt
   in both caveat fields. Never return empty senses or examples.`;
 
+const ZH_CORE_PROMPT = `You write the core of a learner entry for a Chinese-English dictionary.
+Given a Chinese search term, return one JSON object and nothing else.
+
+Shape:
+{
+  "kind": "word" | "phrase" | "unknown",
+  "headword": "the term in Chinese",
+  "pinyin": "pinyin with tone marks",
+  "senses": [
+    {"pos": "名", "zh": "Chinese definition in one short line",
+     "en": "English equivalent",
+     "examples": [{"zh": "Chinese sentence", "en": "English translation"}]}
+  ],
+  "confidence": 0.0,
+  "caveat": {"en": "short English sentence", "zh": "一句简短的中文说明"}
+}
+
+Rules:
+- 1 to 3 senses, most common first. A second sense needs a clearly different meaning.
+- Give each sense 1 to 3 examples; 3 examples in total is enough.
+- Chinese examples use simplified characters, 8 to 20 characters, everyday situations,
+  and contain the search term. English translations are natural.
+- The Chinese definition stays Chinese; the English side is a translation or equivalent.
+- If unsure, give the best guess, set confidence below 0.4 and explain in both caveat fields.`;
+
 const EXTRAS_PROMPT = `You add usage details to an existing English-Chinese learner entry.
 Return one JSON object and nothing else.
 
@@ -125,6 +153,25 @@ Rules:
   the difference from the headword in its Chinese note.
 - The term must appear in every phrase.
 - Chinese text is fully Chinese; quoted English terms are allowed.`;
+
+const ZH_EXTRAS_PROMPT = `You add usage details to an existing Chinese-English learner entry.
+Return one JSON object and nothing else.
+
+Shape:
+{
+  "collocations": [{"en": "搭配的词语", "zh": "常见搭配，如“打卡上班”"}],
+  "synonyms": [{"word": "近义词（中文）", "note": "中文说明差别"}],
+  "antonyms": [{"word": "反义词（中文）", "note": "中文说明"}],
+  "phrases": [{"en": "短语或成语", "zh": "中文解释"}],
+  "family": [{"word": "相关词（中文）", "pos": "", "zh": "中文解释"}],
+  "note": "one learner-facing tip in Chinese, or empty string"
+}
+
+Rules:
+- 3 to 5 collocations, 3 to 5 near-synonyms, 1 to 3 antonyms, 2 to 4 phrases or
+  idioms that contain the term, 1 to 4 related words.
+- Everything stays in Chinese except the English gloss fields, which hold the
+  English meaning or translation of that item.`;
 
 type Attempt = { name: string; extra: Record<string, unknown> };
 
@@ -330,12 +377,20 @@ function emptyExtras(): Pick<AiEntry, "collocations" | "synonyms" | "antonyms" |
 export async function requestAiCore(
   config: AiProviderConfig,
   term: string,
+  direction: AiDirection = "en",
   timeout = 60000,
 ): Promise<AiEntryResult> {
-  const { value, meta } = await requestJson(config, CORE_PROMPT, term, timeout, 600);
+  const { value, meta } = await requestJson(
+    config,
+    direction === "zh" ? ZH_CORE_PROMPT : CORE_PROMPT,
+    term,
+    timeout,
+    600,
+  );
   const entry: AiEntry = {
     kind: String(value.kind ?? "word"),
     headword: String(value.headword ?? term),
+    pinyin: value.pinyin ? String(value.pinyin) : undefined,
     senses: (value.senses as AiSense[]) ?? [],
     ...emptyExtras(),
     confidence: Number(value.confidence ?? 0),
@@ -347,9 +402,16 @@ export async function requestAiCore(
 export async function requestAiExtras(
   config: AiProviderConfig,
   term: string,
+  direction: AiDirection = "en",
   timeout = 60000,
 ): Promise<{ entry: Partial<AiEntry>; meta: AiMeta }> {
-  const { value, meta } = await requestJson(config, EXTRAS_PROMPT, term, timeout, 600);
+  const { value, meta } = await requestJson(
+    config,
+    direction === "zh" ? ZH_EXTRAS_PROMPT : EXTRAS_PROMPT,
+    term,
+    timeout,
+    600,
+  );
   return {
     entry: {
       collocations: (value.collocations as AiPair[]) ?? [],
@@ -377,7 +439,11 @@ export function flattenExamples(entry: AiEntry): AiExample[] {
   return out;
 }
 
-export function validateAiEntry(term: string, entry: AiEntry): AiValidation {
+export function validateAiEntry(
+  term: string,
+  entry: AiEntry,
+  direction: AiDirection = "en",
+): AiValidation {
   const issues: AiIssue[] = [];
   const fail = (code: string, detail: string, severity?: "warning") =>
     issues.push({ code, detail, severity });
@@ -426,12 +492,13 @@ export function validateAiEntry(term: string, entry: AiEntry): AiValidation {
         fail("example-fields", `sense ${index + 1} has an example without en/zh`);
         continue;
       }
-      if (!example.en.toLowerCase().includes(target.split(" ").at(-1) ?? target)) {
+      const source = direction === "zh" ? example.zh : example.en;
+      if (!source.toLowerCase().includes(target.split(" ").at(-1) ?? target)) {
         fail("example-term", `an example for sense ${index + 1} does not use “${term}”`);
       }
       if (!HAN.test(example.zh)) {
         fail("example-chinese", `an example for sense ${index + 1} has no Chinese`);
-      } else if (LATIN.test(example.zh.replace(QUOTED, ""))) {
+      } else if (direction === "en" && LATIN.test(example.zh.replace(QUOTED, ""))) {
         fail("example-latin", `an example for sense ${index + 1} has unquoted English in Chinese`);
       }
     }
@@ -499,15 +566,16 @@ export function validateAiExtras(entry: AiEntry): AiValidation {
 export async function testAiProvider(
   config: AiProviderConfig,
   term = "serendipity",
+  direction: AiDirection = "en",
 ): Promise<{ core: AiEntryResult; extras: AiEntryResult; validation: AiValidation }> {
-  const core = await requestAiCore(config, term);
-  const extras = await requestAiExtras(config, term).then((result) => ({
+  const core = await requestAiCore(config, term, direction);
+  const extras = await requestAiExtras(config, term, direction).then((result) => ({
     entry: { ...core.entry, ...result.entry },
     meta: result.meta,
   }));
   return {
     core,
     extras,
-    validation: validateAiEntry(term, core.entry),
+    validation: validateAiEntry(term, core.entry, direction),
   };
 }

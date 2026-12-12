@@ -90,3 +90,32 @@ describe("validateAiEntry", () => {
     expect(result.issues.some((issue) => issue.code === "sense-examples")).toBe(true);
   });
 });
+
+describe("validateAiEntry (Chinese direction)", () => {
+  it("accepts a Chinese entry whose examples use the Chinese term", () => {
+    const result = validateAiEntry(
+      "打卡",
+      {
+        ...entry({
+          kind: "word",
+          headword: "打卡",
+          pinyin: "dǎ kǎ",
+          senses: [
+            {
+              pos: "动",
+              zh: "上下班或到某地时记录时间",
+              en: "to clock in or check in",
+              examples: [
+                { zh: "他每天上班都要打卡。", en: "He clocks in every day at work." },
+                { zh: "游客在门口拍照打卡。", en: "Visitors check in by taking photos at the entrance." },
+                { zh: "别忘了下班前打卡。", en: "Don't forget to clock out before leaving." },
+              ],
+            },
+          ],
+        }),
+      },
+      "zh",
+    );
+    expect(result.pass).toBe(true);
+  });
+});

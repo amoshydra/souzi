@@ -36,6 +36,7 @@ export function AiEntryCard({
       <header className="ai-entry-head">
         {!compact && <h2 id="ai-entry-heading">{entry.headword}</h2>}
         <span className="ai-badge">{t("ai.generated")}</span>
+        {entry.pinyin && <span className="ai-pinyin" lang="zh-Latn">{entry.pinyin}</span>}
         {entry.kind && entry.kind !== "word" && (
           <span className="ai-kind">{entry.kind}</span>
         )}

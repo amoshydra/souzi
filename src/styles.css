@@ -4733,3 +4733,8 @@ html:lang(zh) .en-match-kind {
   color: var(--muted);
   font-size: 0.75rem;
 }
+
+.ai-pinyin {
+  color: var(--muted);
+  font-size: 0.85rem;
+}

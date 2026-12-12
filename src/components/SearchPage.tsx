@@ -28,6 +28,7 @@ import {
   hydrateAiProvider,
   isCorsFailure,
   loadAiProvider,
+  type AiDirection,
   type AiEntry,
   type AiMeta,
   type AiProviderConfig,
@@ -151,6 +152,7 @@ export function SearchPage({
 
   const generateAiEntry = async () => {
     if (!aiProvider || !trimmedQuery) return;
+    const direction: AiDirection = isHanQuery ? "zh" : "en";
     setAiLoading(true);
     setAiExtrasLoading(false);
     setAiError(null);
@@ -161,7 +163,7 @@ export function SearchPage({
         setAiEntry(entry);
         if (phase === "core") setAiExtrasLoading(true);
         if (phase === "extras") setAiExtrasLoading(false);
-      });
+      }, direction);
       setAiEntry(result.entry);
       setAiMeta(result.meta);
       setAiReused(result.reused);
@@ -183,12 +185,13 @@ export function SearchPage({
     if (!aiProvider || !trimmedQuery) return;
     setAiLoading(true);
     setAiExtrasLoading(false);
+    const direction: AiDirection = isHanQuery ? "zh" : "en";
     try {
       const result = await regenerateEntry(aiProvider, trimmedQuery, (phase, entry) => {
         setAiEntry(entry);
         if (phase === "core") setAiExtrasLoading(true);
         if (phase === "extras") setAiExtrasLoading(false);
-      });
+      }, direction);
       setAiEntry(result.entry);
       setAiMeta(result.meta);
     } catch (error) {
@@ -699,7 +702,7 @@ export function SearchPage({
                   ? t("search.openingEnglishBody")
                   : t("search.emptyBody")}
               </p>
-              {!englishLoading && aiProvider && !isHanQuery && (
+              {!englishLoading && aiProvider && (
                 <button
                   type="button"
                   className="button button-primary ai-generate"
