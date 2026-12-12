@@ -15,13 +15,25 @@ import type {
   SearchIndex,
 } from "../types";
 import {
+  getAiEntry,
   getEnglishEntriesByIds,
   getEntriesByIds,
   listEnglishHistory,
   listHistory,
+  putAiEntry,
   removeEnglishHistory,
   removeHistory,
 } from "../lib/db";
+import {
+  isCorsFailure,
+  loadAiProvider,
+  normalizeAiTerm,
+  requestAiEntry,
+  validateAiEntry,
+  type AiEntry,
+  type AiProviderConfig,
+} from "../lib/ai-provider";
+import { AiEntryCard } from "./AiEntryCard";
 import {
   englishFrequency,
   searchEnglishIndex,
@@ -94,9 +106,18 @@ export function SearchPage({
   const [chineseHits, setChineseHits] = useState<ChineseHit[]>([]);
   const [englishHits, setEnglishHits] = useState<EnglishHit[]>([]);
   const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    setAiEntry(null);
+    setAiError(null);
+  }, [query]);
   const [showSearchSpinner, setShowSearchSpinner] = useState(false);
   const [history, setHistory] = useState<RecentItem[]>([]);
   const [examples, setExamples] = useState<string[]>([]);
+  const [aiProvider] = useState<AiProviderConfig | null>(() => loadAiProvider());
+  const [aiEntry, setAiEntry] = useState<AiEntry | null>(null);
+  const [aiModel, setAiModel] = useState<string | undefined>(undefined);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [spellingSuggestion, setSpellingSuggestion] = useState<{
     query: string;
     words: string[];
@@ -114,6 +135,40 @@ export function SearchPage({
   const total = chineseHits.length + englishHits.length;
   const spellingSuggestions =
     spellingSuggestion.query === trimmedQuery ? spellingSuggestion.words : [];
+
+  const generateAiEntry = async () => {
+    if (!aiProvider || !trimmedQuery) return;
+    const term = normalizeAiTerm(trimmedQuery);
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const cached = await getAiEntry(term);
+      if (cached) {
+        setAiEntry(cached.entry as AiEntry);
+        setAiModel((cached.meta as { model?: string } | undefined)?.model);
+        return;
+      }
+      const { entry, meta } = await requestAiEntry(aiProvider, term);
+      const validation = validateAiEntry(term, entry);
+      setAiEntry(entry);
+      setAiModel(meta.model);
+      if (validation.pass) {
+        await putAiEntry({ term, entry, meta, savedAt: Date.now() });
+      } else {
+        setAiError(t("ai.failed"));
+      }
+    } catch (error) {
+      setAiError(
+        isCorsFailure(error)
+          ? t("ai.corsError")
+          : error instanceof Error
+            ? error.message
+            : String(error),
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!hasQuery || searching) {
@@ -141,7 +196,7 @@ export function SearchPage({
       return;
     }
     const timer = window.setTimeout(() => setShowSearchSpinner(true), 250);
-    return () => window.clearTimeout(timer);
+  return () => window.clearTimeout(timer);
   }, [searching]);
 
   useEffect(() => {
@@ -549,7 +604,24 @@ export function SearchPage({
             </div>
           )}
 
+          {aiEntry && <AiEntryCard entry={aiEntry} model={aiModel} />}
+
+          {aiLoading && (
+            <div className="ai-loading">
+              <Loader2 size={15} className="spin" aria-hidden="true" />
+              {t("ai.generating")}
+            </div>
+          )}
+
+          {aiError && (
+            <div className="english-note english-note-error" role="alert">
+              {aiError}
+            </div>
+          )}
+
           {!searching &&
+            !aiEntry &&
+            !aiLoading &&
             total === 0 &&
             spellingSuggestions.length === 0 && (
             <div className="empty-card">
@@ -566,6 +638,19 @@ export function SearchPage({
                   ? t("search.openingEnglishBody")
                   : t("search.emptyBody")}
               </p>
+              {!englishLoading && aiProvider && !isHanQuery && (
+                <button
+                  type="button"
+                  className="button button-primary ai-generate"
+                  onClick={() => void generateAiEntry()}
+                  disabled={aiLoading}
+                >
+                  {t("ai.generate", { term: trimmedQuery })}
+                </button>
+              )}
+              {!englishLoading && !aiProvider && (
+                <p className="settings-hint">{t("ai.notConfigured")}</p>
+              )}
               {!englishLoading && examples.length > 0 && (
                 <div className="empty-examples">
                   {examples.map((example) => (

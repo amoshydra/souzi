@@ -63,10 +63,14 @@ interface SouziDB extends DBSchema {
     key: string;
     value: RelatedPack;
   };
+  aiEntries: {
+    key: string;
+    value: { term: string; entry: unknown; meta: unknown; savedAt: number };
+  };
 }
 
 const DB_NAME = "souzi";
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 let dbPromise: Promise<IDBPDatabase<SouziDB>> | null = null;
 let cachedIndex: SearchIndex | null = null;
@@ -113,6 +117,9 @@ export function getDB(): Promise<IDBPDatabase<SouziDB>> {
         }
         if (!db.objectStoreNames.contains("relatedPacks")) {
           db.createObjectStore("relatedPacks");
+        }
+        if (!db.objectStoreNames.contains("aiEntries")) {
+          db.createObjectStore("aiEntries", { keyPath: "term" });
         }
       },
     });
@@ -557,4 +564,21 @@ export async function putInstalledRelatedPack(pack: RelatedPack): Promise<void> 
 export async function removeInstalledRelatedPack(): Promise<void> {
   const db = await getDB();
   await db.delete("relatedPacks", "en");
+}
+
+export type StoredAiEntry = {
+  term: string;
+  entry: unknown;
+  meta: unknown;
+  savedAt: number;
+};
+
+export async function getAiEntry(term: string): Promise<StoredAiEntry | undefined> {
+  const db = await getDB();
+  return db.get("aiEntries", term);
+}
+
+export async function putAiEntry(value: StoredAiEntry): Promise<void> {
+  const db = await getDB();
+  await db.put("aiEntries", value);
 }

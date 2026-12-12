@@ -30,6 +30,7 @@ import {
 import { Logo } from "./Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { InstallView } from "./InstallView";
+import { AiProviderCard } from "./AiProviderCard";
 
 const CEDICT_DIRECT =
   "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz";
@@ -706,6 +707,8 @@ export function SetupView({
           </button>
           <p className="setup-privacy">{t("setup.extrasLater")}</p>
         </section>
+
+        <AiProviderCard />
 
         <footer className="setup-footer">
           {englishStatus === "error" ? (
