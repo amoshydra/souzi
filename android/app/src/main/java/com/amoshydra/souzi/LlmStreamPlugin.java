@@ -77,6 +77,18 @@ public class LlmStreamPlugin extends Plugin {
                 BufferedReader reader = new BufferedReader(
                     new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)
                 );
+                String contentType = connection.getContentType();
+                if (contentType == null || !contentType.contains("text/event-stream")) {
+                    // The provider ignored stream=true and returned one JSON body.
+                    StringBuilder whole = new StringBuilder();
+                    String chunk;
+                    while ((chunk = reader.readLine()) != null) whole.append(chunk);
+                    JSObject done = new JSObject();
+                    done.put("text", whole.toString());
+                    notifyListeners("done", done);
+                    call.resolve(done);
+                    return;
+                }
                 StringBuilder accumulated = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) {

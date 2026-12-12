@@ -703,8 +703,9 @@ export const en = {
     wordsInExample: "Words in this sentence",
     dictionaryEntry: "Dictionary entry",
     online: "Online",
-    hiddenSuggestions: "{{count}} related words weren't found in the dictionary and were hidden.",
     missingKey: "Your API key isn't available on this device. Open Settings and save it again.",
+    hiddenSuggestions_one: "1 related word wasn't found in the dictionary and was hidden.",
+    hiddenSuggestions_other: "{{count}} related words weren't found in the dictionary and were hidden.",
   },
 } as const;
 

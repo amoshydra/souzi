@@ -72,6 +72,10 @@ export function AiProviderCard({
     try {
       const { core, validation: result } = await testAiProvider(config);
       setValidation(result);
+      if (result.pass) {
+        await saveAiProvider(config);
+        onSaved?.();
+      }
       setStatus(
         result.pass
           ? t("ai.connected")
