@@ -1,0 +1,55 @@
+# Build image for the Souzi Android app.
+#
+# Capacitor 9 needs JDK 21, compileSdk 37, Gradle 9.8.2, and AGP 9.4.1.
+# Build it with: ./podman-build.sh build-image
+#
+# The SDK is installed as root but the image runs as uid 1000 so that, under
+# `podman run --userns=keep-id`, Gradle writes build output owned by you
+# instead of by root.
+
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=/opt/android-sdk
+ENV PATH=${JAVA_HOME}/bin:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}
+
+# SDK 37 ships as minor versions (android-37.0, android-37.1, ...), so the
+# platform package name is not simply "android-37".
+ARG CMDLINE_TOOLS_BUILD=17093898
+ARG ANDROID_PLATFORM=android-37.0
+ARG BUILD_TOOLS=37.0.0
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    openjdk-21-jdk-headless \
+    unzip \
+    wget \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+  && wget -q -O /tmp/cmdline-tools.zip \
+    "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_BUILD}_latest.zip" \
+  && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
+  && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
+  && rm /tmp/cmdline-tools.zip
+
+RUN yes | sdkmanager --licenses > /dev/null 2>&1 || true
+RUN sdkmanager --install \
+    "platforms;${ANDROID_PLATFORM}" \
+    "build-tools;${BUILD_TOOLS}" \
+    "platform-tools"
+
+RUN if id -u 1000 > /dev/null 2>&1; then userdel -r "$(id -nu 1000)" 2>/dev/null || true; fi \
+  && useradd --create-home --uid 1000 builder \
+  && mkdir -p /home/builder/.gradle \
+  && chown -R builder:builder /home/builder
+
+USER builder
+ENV HOME=/home/builder
+
+WORKDIR /workspace/android
+
+CMD ["bash"]
