@@ -203,18 +203,25 @@ export function SearchPage({
         TONE_MARK.test(trimmed) || NUMERIC_PINYIN.test(trimmed);
       const chineseOnly = han || pinyinHint;
       const chineseCandidates = index ? searchIndex(index, trimmed) : [];
-      const englishCandidates: EnglishSearchCandidate[] = !chineseOnly
-        ? fullEnglish
+      const useFullEnglish = fullEnglish && !han;
+      let englishCandidates: EnglishSearchCandidate[] = [];
+      if (han) {
+        // Chinese query: reverse lookup in the bundled core's Chinese glosses.
+        if (englishIndex) {
+          englishCandidates = searchEnglishIndex(englishIndex, trimmed);
+        }
+      } else if (!pinyinHint) {
+        englishCandidates = useFullEnglish
           ? await searchFullEnglish(trimmed).catch(() => [])
           : englishIndex
             ? searchEnglishIndex(englishIndex, trimmed)
-            : []
-        : [];
+            : [];
+      }
 
       const [chineseEntries, englishEntries] = await Promise.all([
         getEntriesByIds(chineseCandidates.map((candidate) => candidate.id)),
         englishCandidates.length > 0
-          ? fullEnglish
+          ? useFullEnglish
             ? getFullEnglishEntriesByIds(
                 englishCandidates.map((candidate) => candidate.id),
               )
@@ -234,18 +241,20 @@ export function SearchPage({
       );
       const suggestions = new Set<string>();
       if (!hasStrongEnglishMatch && !hasStrongPinyinMatch) {
-        if (fullEnglish) {
-          for (const suggestion of await suggestFullEnglishSpellings(
-            trimmed,
-          )) {
-            suggestions.add(suggestion);
-          }
-        } else if (englishIndex) {
-          for (const suggestion of suggestEnglishSpellings(
-            englishIndex,
-            trimmed,
-          )) {
-            suggestions.add(suggestion);
+        if (!chineseOnly) {
+          if (fullEnglish) {
+            for (const suggestion of await suggestFullEnglishSpellings(
+              trimmed,
+            )) {
+              suggestions.add(suggestion);
+            }
+          } else if (englishIndex) {
+            for (const suggestion of suggestEnglishSpellings(
+              englishIndex,
+              trimmed,
+            )) {
+              suggestions.add(suggestion);
+            }
           }
         }
         if (index) {
@@ -380,6 +389,44 @@ export function SearchPage({
   const englishError = isLatinQuery && englishStatus === "error";
   const englishMissing = isLatinQuery && englishStatus === "idle";
   const chineseMissing = hasQuery && !index && !isLatinQuery;
+
+  const englishResults =
+    englishHits.length > 0 ? (
+      <section className="result-group" aria-labelledby="english-results-heading">
+        <h2 className="result-group-head" id="english-results-heading">
+          <span>{t("search.englishWords")}</span>
+          <span>{formatCount(englishHits.length)}</span>
+        </h2>
+        <div className="result-list">
+          {englishHits.map((hit) => (
+            <EnglishResultCard
+              key={`en-${hit.entry.id}`}
+              entry={hit.entry}
+              onOpen={onOpenEnglish}
+            />
+          ))}
+        </div>
+      </section>
+    ) : null;
+
+  const chineseResults =
+    chineseHits.length > 0 ? (
+      <section className="result-group" aria-labelledby="chinese-results-heading">
+        <h2 className="result-group-head" id="chinese-results-heading">
+          <span>{t("search.chineseWords")}</span>
+          <span>{formatCount(chineseHits.length)}</span>
+        </h2>
+        <div className="result-list">
+          {chineseHits.map((hit) => (
+            <ResultCard
+              key={`zh-${hit.entry.id}`}
+              entry={hit.entry}
+              onOpen={onOpenEntry}
+            />
+          ))}
+        </div>
+      </section>
+    ) : null;
 
   return (
     <div className="page search-page">
@@ -537,52 +584,16 @@ export function SearchPage({
             </div>
           )}
 
-          {englishHits.length > 0 && (
-            <section
-              className="result-group"
-              aria-labelledby="english-results-heading"
-            >
-              <h2
-                className="result-group-head"
-                id="english-results-heading"
-              >
-                <span>{t("search.englishWords")}</span>
-                <span>{formatCount(englishHits.length)}</span>
-              </h2>
-              <div className="result-list">
-                {englishHits.map((hit) => (
-                  <EnglishResultCard
-                    key={`en-${hit.entry.id}`}
-                    entry={hit.entry}
-                    onOpen={onOpenEnglish}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {chineseHits.length > 0 && (
-            <section
-              className="result-group"
-              aria-labelledby="chinese-results-heading"
-            >
-              <h2
-                className="result-group-head"
-                id="chinese-results-heading"
-              >
-                <span>{t("search.chineseWords")}</span>
-                <span>{formatCount(chineseHits.length)}</span>
-              </h2>
-              <div className="result-list">
-                {chineseHits.map((hit) => (
-                  <ResultCard
-                    key={`zh-${hit.entry.id}`}
-                    entry={hit.entry}
-                    onOpen={onOpenEntry}
-                  />
-                ))}
-              </div>
-            </section>
+          {isHanQuery ? (
+            <>
+              {chineseResults}
+              {englishResults}
+            </>
+          ) : (
+            <>
+              {englishResults}
+              {chineseResults}
+            </>
           )}
         </section>
       ) : (

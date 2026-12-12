@@ -4,10 +4,13 @@ import type {
   EnglishSearchCandidate,
   EnglishSearchIndex,
 } from "../types";
+import { buildEnglishSenseView } from "./english-senses";
 import { lemmaCandidates } from "./lemma";
 import { prefixIds } from "./prefix";
 
 const ENGLISH_WORD = /^[a-z][a-z' .-]*$/;
+const HAN = /[\u3400-\u9fff]/;
+const HAN_GLOSS = /^[\u3400-\u9fff]{1,8}$/;
 const TYPO_QUERY = /^[a-z]{4,}$/;
 const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
@@ -72,6 +75,7 @@ function sortPostings(
 export function buildEnglishIndex(entries: EnglishEntry[]): EnglishSearchIndex {
   const words: Record<string, number[]> = {};
   const variants: Record<string, number[]> = {};
+  const glosses: Record<string, number[]> = {};
   const priorityById = new Map(
     entries.map((entry) => [entry.id, englishFrequency(entry)]),
   );
@@ -83,14 +87,30 @@ export function buildEnglishIndex(entries: EnglishEntry[]): EnglishSearchIndex {
     for (const form of exchangeForms(entry.exchange)) {
       if (form !== word) add(variants, form, entry.id);
     }
+
+    // Reverse lookup: Chinese gloss -> English headword. Use the same sense
+    // parser as the entry page so indexed glosses match what users see.
+    const seen = new Set<string>();
+    const view = buildEnglishSenseView(entry);
+    for (const group of view.groups) {
+      for (const cluster of group.clusters) {
+        for (const gloss of cluster.glosses) {
+          if (!HAN_GLOSS.test(gloss) || seen.has(gloss)) continue;
+          seen.add(gloss);
+          add(glosses, gloss, entry.id);
+        }
+      }
+    }
   }
 
   sortPostings(words, priorityById);
   sortPostings(variants, priorityById);
+  sortPostings(glosses, priorityById);
 
   return {
     words,
     variants,
+    glosses,
     keys: Object.keys(words).sort(),
   };
 }
@@ -187,6 +207,21 @@ export function searchEnglishIndex(
   index: EnglishSearchIndex,
   rawQuery: string,
 ): EnglishSearchCandidate[] {
+  const trimmed = rawQuery.trim();
+
+  // Reverse lookup: a Chinese query can surface English headwords whose
+  // Chinese meaning matches exactly. This runs before the Latin query guard.
+  if (HAN.test(trimmed)) {
+    const ids = index.glosses?.[trimmed] ?? [];
+    return ids
+      .map((id, position) => ({
+        id,
+        match: "gloss" as const,
+        rank: 1.5 + position * 0.0001,
+      }))
+      .slice(0, 20);
+  }
+
   const query = normalizeEnglishWord(rawQuery);
   if (!query || !ENGLISH_WORD.test(query)) return [];
 

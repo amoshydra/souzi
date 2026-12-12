@@ -61,6 +61,18 @@ What changed:
 - The old card joined the first two raw translation lines, which could end mid-word and mix parts of speech.
 - The word, phonetic, and result order are unchanged.
 
+### Reverse lookup
+
+A Chinese query now searches the English side by meaning as well. With the Chinese dictionary not installed, `银行` used to be a dead end; now it surfaces `bank`, `banks`, and `lombard`.
+
+| Before | After |
+| --- | --- |
+| ![](ui-report/before/search-zh.png) | ![](ui-report/after/search-zh.png) |
+
+- The bundled English core now indexes Chinese glosses at install time.
+- Chinese results stay first when the Chinese dictionary is installed; English-by-meaning results follow.
+- English word, phonetic, and POS labels are reused from the normal result card.
+
 ## 5. `run`: from a wall to groups
 
 Default state, before and after:

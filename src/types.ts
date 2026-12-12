@@ -50,12 +50,14 @@ export interface EnglishEntry {
 export interface EnglishSearchIndex {
   words: Record<string, number[]>;
   variants: Record<string, number[]>;
+  /** Chinese gloss -> English entry ids, for reverse lookup. */
+  glosses: Record<string, number[]>;
   keys: string[];
 }
 
 export type EnglishCoreStatus = "idle" | "loading" | "ready" | "error";
 
-export type EnglishMatchKind = "word" | "variant" | "lemma" | "prefix";
+export type EnglishMatchKind = "word" | "variant" | "lemma" | "gloss" | "prefix";
 
 export interface EnglishSearchCandidate {
   id: number;

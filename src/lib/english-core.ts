@@ -10,7 +10,7 @@ import { definitionLines, translationLines } from "./ecdict-text";
 import { installEnglishCore, loadEnglishCore } from "./db";
 import { AppError, asAppError } from "../i18n/errors";
 
-export const ECDICT_CORE_VERSION = 1;
+export const ECDICT_CORE_VERSION = 2;
 
 type CorePayload = {
   version: number;

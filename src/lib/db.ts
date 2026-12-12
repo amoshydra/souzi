@@ -361,6 +361,7 @@ export async function installEnglishCore(
 
   await db.put("englishIndex", { name: "words", data: index.words });
   await db.put("englishIndex", { name: "variants", data: index.variants });
+  await db.put("englishIndex", { name: "glosses", data: index.glosses });
   await db.put("meta", { key: "ecdict", value: meta });
 }
 
@@ -380,12 +381,15 @@ export async function loadEnglishCore(): Promise<{
   const words = byName.get("words") as Record<string, number[]> | undefined;
   const variants =
     (byName.get("variants") as Record<string, number[]> | undefined) ?? {};
+  const glosses =
+    (byName.get("glosses") as Record<string, number[]> | undefined) ?? {};
 
   if (!words) return null;
 
   cachedEnglishIndex = {
     words,
     variants,
+    glosses,
     keys: Object.keys(words).sort(),
   };
 

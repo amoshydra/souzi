@@ -124,9 +124,18 @@ describe("searchEnglishIndex", () => {
     );
   });
 
+  it("finds English words by Chinese gloss", () => {
+    expect(index.glosses["银行"]).toContain(1);
+    expect(searchEnglishIndex(index, "银行")[0]).toMatchObject({
+      id: 1,
+      match: "gloss",
+    });
+    expect(searchEnglishIndex(index, "电脑")[0]?.id).toBe(2);
+  });
+
   it("returns nothing for empty or non-English input", () => {
     expect(searchEnglishIndex(index, "")).toEqual([]);
     expect(searchEnglishIndex(index, "   ")).toEqual([]);
-    expect(searchEnglishIndex(index, "银行")).toEqual([]);
+    expect(searchEnglishIndex(index, "12345")).toEqual([]);
   });
 });
