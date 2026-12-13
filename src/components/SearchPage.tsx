@@ -113,6 +113,7 @@ export function SearchPage({
   const [chineseHits, setChineseHits] = useState<ChineseHit[]>([]);
   const [englishHits, setEnglishHits] = useState<EnglishHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [settledQuery, setSettledQuery] = useState("");
   const [showSearchSpinner, setShowSearchSpinner] = useState(false);
   const [recent, setRecent] = useState<RecentRow[]>([]);
   const [examples, setExamples] = useState<string[]>([]);
@@ -157,6 +158,11 @@ export function SearchPage({
     } catch {
       // Session storage can be unavailable in private modes.
     }
+  }, [query]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledQuery(query.trim()), 450);
+    return () => window.clearTimeout(timer);
   }, [query]);
 
   useEffect(() => {
@@ -530,9 +536,21 @@ export function SearchPage({
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;
               const term = event.currentTarget.value.trim();
-              if (term && aiProvider) {
+              if (!term) return;
+              if (aiProvider) {
                 event.preventDefault();
-                onOpenLookup?.(term);
+                const firstEnglish = englishHits[0]?.entry.word;
+                const firstChinese = chineseHits[0]?.entry.simp;
+                const target = isHanQuery
+                  ? firstChinese ?? firstEnglish ?? term
+                  : firstEnglish ?? firstChinese ?? term;
+                onOpenLookup?.(target);
+              } else if (isHanQuery && chineseHits[0]) {
+                event.preventDefault();
+                onOpenEntry(chineseHits[0].entry.id);
+              } else if (englishHits[0]) {
+                event.preventDefault();
+                onOpenEnglish(englishHits[0].entry.id);
               }
             }}
             placeholder={t("search.placeholder")}
@@ -651,6 +669,38 @@ export function SearchPage({
             </div>
           )}
 
+          {total > 0 && aiProvider && (
+            <p className="tap-hint">{t("search.tapToOpen")}</p>
+          )}
+
+          {aiProvider &&
+            !searching &&
+            total === 0 &&
+            settledQuery === trimmedQuery &&
+            trimmedQuery.length >= 2 && (
+              <button
+                type="button"
+                className="result-card lookup-result"
+                onClick={() => onOpenLookup?.(trimmedQuery)}
+                aria-label={t("search.openLookupAria", { term: trimmedQuery })}
+              >
+                <span className="result-card-main">
+                  <span className="result-card-top">
+                    <span
+                      className={isHanQuery ? "hanzi result-hanzi" : "en-word"}
+                      lang={isHanQuery ? "zh-Hans" : "en"}
+                    >
+                      {trimmedQuery}
+                    </span>
+                  </span>
+                  <span className="gloss">{t("search.lookupHint")}</span>
+                </span>
+                <span className="result-arrow" aria-hidden="true">
+                  →
+                </span>
+              </button>
+            )}
+
           {!searching &&
             total === 0 &&
             spellingSuggestions.length === 0 && (
@@ -668,15 +718,6 @@ export function SearchPage({
                   ? t("search.openingEnglishBody")
                   : t("search.emptyBody")}
               </p>
-              {!englishLoading && aiProvider && (
-                <button
-                  type="button"
-                  className="button button-primary ai-generate"
-                  onClick={() => onOpenLookup?.(trimmedQuery)}
-                >
-                  {t("ai.generate", { term: trimmedQuery })}
-                </button>
-              )}
               {!englishLoading && !aiProvider && (
                 <p className="settings-hint">{t("ai.notConfigured")}</p>
               )}

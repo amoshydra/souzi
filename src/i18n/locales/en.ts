@@ -144,6 +144,9 @@ export const en = {
     removedRecent: "Removed from recent words",
     removeRecentError: "Could not remove recent word",
     about: "About Souzi",
+    tapToOpen: "Tap a word to open it",
+    lookupHint: "Look this word up",
+    openLookupAria: "Open the entry for {{term}}",
   },
 
   entry: {

@@ -137,6 +137,9 @@ export const zhHant = {
     removedRecent: "已從最近查詢中移除",
     removeRecentError: "無法移除最近查詢",
     about: "關於 Souzi",
+    tapToOpen: "點擊詞語即可開啟詞條",
+    lookupHint: "查詢這個詞",
+    openLookupAria: "開啟「{{term}}」的詞條",
   },
 
   entry: {

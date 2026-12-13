@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { Entry } from "../types";
 
 export function ResultCard({
@@ -7,6 +8,7 @@ export function ResultCard({
   entry: Entry;
   onOpen: (id: number) => void;
 }) {
+  const { t } = useTranslation();
   const visibleDefinitions = entry.definitions.slice(0, 2);
   const remaining = entry.definitions.length - visibleDefinitions.length;
 
@@ -15,6 +17,7 @@ export function ResultCard({
       type="button"
       className="result-card"
       onClick={() => onOpen(entry.id)}
+      aria-label={t("search.openLookupAria", { term: entry.simp })}
     >
       <span className="result-card-main">
         <span className="result-card-top">

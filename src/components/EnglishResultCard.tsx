@@ -26,6 +26,7 @@ export function EnglishResultCard({
       type="button"
       className="result-card en-result-card"
       onClick={() => onOpen(entry.id)}
+      aria-label={t("search.openLookupAria", { term: entry.word })}
     >
       <span className="result-card-main">
         <span className="result-card-top">
