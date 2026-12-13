@@ -6154,6 +6154,51 @@ body {
   margin-top: var(--space-4);
 }
 
+/* Per-sentence read-out: an inline icon with a 44px hit area that does not
+   change the line box of the sentence it follows. */
+.example-audio {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  margin: 0 0 0 0.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  line-height: 0;
+  vertical-align: -0.15em;
+}
+
+.example-audio .lucide {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.example-audio::after {
+  content: "";
+  position: absolute;
+  inset: -0.8em;
+}
+
+.example-audio:hover,
+.example-audio:focus-visible {
+  color: var(--jade);
+}
+
+.example-audio:focus-visible {
+  outline: 0.125rem solid var(--jade);
+  outline-offset: 0.3rem;
+  border-radius: 3px;
+}
+
+.example-audio-active {
+  color: var(--jade);
+}
+
 .example-words {
   min-height: 44px;
   margin-top: var(--space-1);

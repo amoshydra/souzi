@@ -36,6 +36,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { loadRelatedWords } from "../lib/related";
 import type { RelatedWordGroups } from "../types";
 import { speakChinese, speakEnglish } from "../lib/speech";
+import { ExampleAudioButton } from "./ExampleAudioButton";
 
 const STOPWORDS = new Set(
   "a an the and or but if then than that this these those of to in on at by for with from as is are was were be been being do does did have has had will would can could should may might must not no nor so very too also just only out up down over under again more most some any all each every other such own same both few many much i you he she it we they me him her us them my your his its our their".split(
@@ -581,6 +582,13 @@ export function LookupView({
                         {primaryLang === "en" && entryLatin
                           ? renderEnglish(primary)
                           : primary}
+                        {primary && (
+                          <ExampleAudioButton
+                            text={primary}
+                            lang={primaryLang}
+                            onToast={onToast}
+                          />
+                        )}
                       </p>
                       <p
                         className="example-translation"
@@ -589,6 +597,13 @@ export function LookupView({
                         {secondaryLang === "en" && entryLatin
                           ? renderEnglish(secondary)
                           : secondary}
+                        {secondary && (
+                          <ExampleAudioButton
+                            text={secondary}
+                            lang={secondaryLang}
+                            onToast={onToast}
+                          />
+                        )}
                       </p>
                       <ExampleWords
                         text={entryLatin ? primary : secondary}

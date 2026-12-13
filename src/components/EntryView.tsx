@@ -23,6 +23,7 @@ import {
 import { speakChinese } from "../lib/speech";
 import { chineseLevelSignals } from "../lib/level";
 import { LevelLine } from "./LevelLine";
+import { ExampleAudioButton } from "./ExampleAudioButton";
 import {
   loadExampleSentences,
   exampleSentencesFor,
@@ -341,9 +342,19 @@ export function EntryView({
                   }
                 >
                   {example.text}
+                  <ExampleAudioButton
+                    text={example.text}
+                    lang="zh"
+                    onToast={onToast}
+                  />
                 </p>
                 <p className="example-translation" lang="en">
                   {example.translation}
+                  <ExampleAudioButton
+                    text={example.translation}
+                    lang="en"
+                    onToast={onToast}
+                  />
                 </p>
               </li>
             ))}
