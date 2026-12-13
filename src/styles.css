@@ -1,23 +1,23 @@
 /* Layout and type scale with rem/em. Fixed hairlines, radii, and shadows use px. */
 :root {
-  --bg: #f7f3e8;
-  --bg-deep: #efe9da;
-  --surface: #fffdf7;
-  --surface-2: #f1ecdf;
-  --ink: #17211d;
-  --ink-soft: #3d4b45;
-  --muted: #5c6862;
-  --line: #ded6c5;
-  --line-strong: #c9bfab;
-  --jade: #1f4d40;
-  --jade-2: #2d6b58;
-  --jade-soft: #dfece5;
-  --vermilion: #a4422e;
-  --vermilion-soft: #f6e2dc;
-  --gold: #8a6224;
-  --gold-soft: #f4ead7;
-  --warn: #8a6224;
-  --warn-soft: #f4ead7;
+  --bg: #f8f7f2;
+  --bg-deep: #f1efe8;
+  --surface: #ffffff;
+  --surface-2: #f0efe8;
+  --ink: #191f1b;
+  --ink-soft: #3c443e;
+  --muted: #5e6761;
+  --line: #e2dfd4;
+  --line-strong: #c6c2b5;
+  --jade: #1b4b3c;
+  --jade-2: #2a6653;
+  --jade-soft: #e3efe8;
+  --vermilion: #a13f2b;
+  --vermilion-soft: #f7e2da;
+  --gold: #7d5a1f;
+  --gold-soft: #f3e8d1;
+  --warn: #7d5a1f;
+  --warn-soft: #f3e8d1;
   --shadow: 0 24px 60px rgba(23, 33, 29, 0.1);
   --shadow-soft: 0 8px 24px rgba(23, 33, 29, 0.06);
   --radius-xl: 26px;
@@ -46,6 +46,8 @@
   --type-heading-line: 1.2;
   --type-heading-weight: 650;
   --type-heading-tracking: -0.02em;
+  /* Page gutter: the space between the sheet edge and the content column. */
+  --page-gutter: 1rem;
   /* One spacing scale and one line-height scale for the whole surface. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -59,21 +61,21 @@
 }
 
 [data-theme="dark"] {
-  --bg: #0d1411;
+  --bg: #0e1512;
   --bg-deep: #111a16;
-  --surface: #15201b;
-  --surface-2: #1b2922;
-  --ink: #f2eee2;
-  --ink-soft: #d0cec2;
-  --muted: #98a79f;
-  --line: #283830;
-  --line-strong: #3a4d43;
-  --jade: #7fc3a6;
-  --jade-2: #9ad5bb;
-  --jade-soft: #1e352b;
+  --surface: #16211b;
+  --surface-2: #1b2a22;
+  --ink: #f2eee3;
+  --ink-soft: #d0cdc0;
+  --muted: #9aa79f;
+  --line: #273a31;
+  --line-strong: #3a4f43;
+  --jade: #83c8aa;
+  --jade-2: #9dd9bf;
+  --jade-soft: #1d342a;
   --vermilion: #e07a63;
   --vermilion-soft: #3a211c;
-  --gold: #d8b26b;
+  --gold: #d7b26d;
   --gold-soft: #332a1b;
   --warn: #e0b978;
   --warn-soft: #332a1b;
@@ -181,7 +183,7 @@ dialog:focus-visible {
 }
 
 .shell {
-  width: min(60rem, calc(100% - 2rem));
+  width: min(60rem, calc(100% - 2 * var(--page-gutter)));
   margin-inline: auto;
 }
 
@@ -3538,8 +3540,8 @@ html.keyboard-open .bottom-nav {
   .history-en-word {
     max-width: 8.125rem;
   }
-  .shell {
-    width: min(60rem, calc(100% - 1.75rem));
+  :root {
+    --page-gutter: 0.875rem;
   }
 
   .header-inner {
@@ -3704,8 +3706,8 @@ html.keyboard-open .bottom-nav {
     display: none;
   }
 
-  .shell {
-    width: calc(100% - 1.375rem);
+  :root {
+    --page-gutter: 0.6875rem;
   }
 
   .search-hint {
@@ -6634,77 +6636,115 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
-   Colour roles
-   Jade wash marks a surface you can tap. Warm sand marks a section: it is
-   structure, not an action. Static prose stays on plain paper.
+   Surfaces
+   Paper is for reading. White is for anything you can tap or type in. Jade is
+   an interaction signal, not a surface. Sections are held by rhythm and one
+   hairline, never by a tinted band or a decorative tick.
 --------------------------------------------------------------------------- */
-:root {
-  --tap: color-mix(in srgb, var(--jade) 6%, var(--surface));
-  --tap-hover: color-mix(in srgb, var(--jade) 12%, var(--surface));
-  --section: color-mix(in srgb, var(--gold) 10%, var(--surface));
-  --section-rule: color-mix(in srgb, var(--gold) 45%, var(--line));
-}
-
-/* Tappable rows: one continuous tinted surface per list. */
 .result-card,
 .history-item,
 .saved-item,
-.pair-button {
-  background: var(--tap);
+.pair-button,
+.button-secondary,
+.form-chip,
+.segment {
+  background: var(--surface);
 }
 
 .result-card:hover,
 .result-card:focus-visible,
 .history-item:hover,
 .saved-item:hover,
+.button-secondary:hover,
+.form-chip:hover,
+.segment:hover {
+  background: var(--surface-2);
+}
+
 .result-card:active,
 .history-main:active,
-.saved-main:active {
-  background: var(--tap-hover);
+.saved-main:active,
+.pair-button:active {
+  background: var(--jade-soft);
 }
 
 .result-chevron {
-  color: color-mix(in srgb, var(--jade) 45%, var(--line));
+  color: var(--jade);
+  opacity: 0.55;
 }
 
-/* Tappable controls share the same wash. */
+.result-card:hover .result-chevron,
+.result-card:focus-visible .result-chevron {
+  opacity: 1;
+}
+
 .button-secondary,
 .form-chip,
 .segment {
-  background: var(--tap);
-  border-color: color-mix(in srgb, var(--jade) 28%, var(--line));
-}
-
-.button-secondary:hover,
-.form-chip:hover {
-  background: var(--tap-hover);
+  border-color: var(--line-strong);
 }
 
 .hint-chip {
-  text-decoration-color: color-mix(in srgb, var(--jade) 35%, var(--line));
+  text-decoration-color: color-mix(in srgb, var(--jade) 40%, var(--line));
 }
 
-/* Section headers: a warm band with a sand rule, never the jade of an action. */
+/* A list is one white block: the colour edge is the boundary, so the outer
+   border is redundant. Hairlines only separate rows inside it. */
+.result-list,
+.saved-list,
+.pair-list {
+  border-top: 0;
+}
+
+.result-card:last-child,
+.saved-item:last-child,
+.pair-row:last-child {
+  border-bottom: 0;
+}
+
+.history-item:first-child {
+  border-top: 0;
+}
+
+/* Settings: one hairline per section boundary, the same on every section. */
+.settings-page .settings-card {
+  border-top: 1px solid var(--line);
+  padding-block: 1.25rem;
+}
+
+.settings-page .settings-card > .text-action {
+  min-height: 2.5rem;
+}
+
 .home-sections .section-head,
 .settings-page .settings-card-head {
-  background: var(--section);
-  border-left: 3px solid var(--section-rule);
-  padding: 0.45rem 0.6rem;
+  background: transparent;
+  border: 0;
+  padding: 0;
 }
 
 .panel-kicker,
 .result-group-head {
   display: inline-block;
-  background: var(--section);
-  border-left: 3px solid var(--section-rule);
-  padding: 0.15rem 0.55rem;
+  background: transparent;
+  border: 0;
+  margin-left: 0;
+  padding: 0;
 }
 
-/* Dark: the sand band would turn olive, so sections sit on the raised ink
-   surface with only the rule keeping the warm cue. */
-[data-theme="dark"] {
-  --tap: color-mix(in srgb, var(--jade) 9%, var(--surface));
-  --tap-hover: color-mix(in srgb, var(--jade) 16%, var(--surface));
-  --section: var(--surface-2);
-  --section-rule: color-mix(in srgb, var(--gold) 40%, var(--line));
+/* Mobile: a tappable list runs edge to edge; its content keeps the page gutter. */
+@media (max-width: 47.5em) {
+  .result-list,
+  .history-list,
+  .saved-list,
+  .pair-list {
+    margin-inline: calc(-1 * var(--page-gutter));
+  }
+
+  .result-card,
+  .history-item,
+  .saved-item,
+  .pair-button {
+    padding-inline: var(--page-gutter);
+  }
 }
