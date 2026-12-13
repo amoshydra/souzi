@@ -147,6 +147,8 @@ export const en = {
     tapToOpen: "Tap a word to open it",
     lookupHint: "Look this word up",
     openLookupAria: "Open the entry for {{term}}",
+    englishGroup: "English",
+    chineseGroup: "Chinese",
   },
 
   entry: {

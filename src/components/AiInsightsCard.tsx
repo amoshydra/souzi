@@ -55,7 +55,7 @@ export function AiInsightsCard() {
         </dl>
         <button
           type="button"
-          className="button button-secondary button-small"
+          className="button button-ghost button-small"
           onClick={() => {
             resetUsage();
             setUsage(loadUsage());
@@ -101,7 +101,7 @@ export function AiInsightsCard() {
             </ul>
             <button
               type="button"
-              className="button button-secondary button-small"
+              className="button button-ghost button-small"
               onClick={exportReports}
             >
               {t("ai.exportReports")}

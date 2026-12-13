@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { EnglishEntry } from "../types";
 import { summarizeEnglishEntry } from "../lib/english-senses";
@@ -45,9 +46,7 @@ export function EnglishResultCard({
           {summary.remaining > 0 ? ` · +${summary.remaining}` : ""}
         </span>
       </span>
-      <span className="result-arrow" aria-hidden="true">
-        →
-      </span>
+      <ChevronRight className="result-chevron" size={20} aria-hidden="true" />
     </button>
   );
 }
