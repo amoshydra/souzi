@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Loader2, Search, X } from "lucide-react";
+import { ChevronRight, Loader2, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import type {
@@ -466,13 +466,22 @@ export function SearchPage({
   const englishMissing = isLatinQuery && englishStatus === "idle";
   const chineseMissing = hasQuery && !index && !isLatinQuery;
 
+  const showLanguageGroups = englishHits.length > 0 && chineseHits.length > 0;
+  const showLookupRow =
+    Boolean(aiProvider) &&
+    !searching &&
+    total === 0 &&
+    settledQuery === trimmedQuery &&
+    trimmedQuery.length >= 2;
+
   const englishResults =
     englishHits.length > 0 ? (
-      <section className="result-group" aria-labelledby="english-results-heading">
-        <h2 className="result-group-head" id="english-results-heading">
-          <span>{t("search.englishWords")}</span>
-          <span>{formatCount(englishHits.length)}</span>
-        </h2>
+      <section className="result-group" aria-label={t("search.englishGroup")}>
+        {showLanguageGroups && (
+          <h2 className="result-group-head">
+            <span>{t("search.englishGroup")}</span>
+          </h2>
+        )}
         <div className="result-list">
           {englishHits.map((hit) => (
             <EnglishResultCard
@@ -491,11 +500,12 @@ export function SearchPage({
 
   const chineseResults =
     chineseHits.length > 0 ? (
-      <section className="result-group" aria-labelledby="chinese-results-heading">
-        <h2 className="result-group-head" id="chinese-results-heading">
-          <span>{t("search.chineseWords")}</span>
-          <span>{formatCount(chineseHits.length)}</span>
-        </h2>
+      <section className="result-group" aria-label={t("search.chineseGroup")}>
+        {showLanguageGroups && (
+          <h2 className="result-group-head">
+            <span>{t("search.chineseGroup")}</span>
+          </h2>
+        )}
         <div className="result-list">
           {chineseHits.map((hit) => (
             <ResultCard
@@ -669,15 +679,7 @@ export function SearchPage({
             </div>
           )}
 
-          {total > 0 && aiProvider && (
-            <p className="tap-hint">{t("search.tapToOpen")}</p>
-          )}
-
-          {aiProvider &&
-            !searching &&
-            total === 0 &&
-            settledQuery === trimmedQuery &&
-            trimmedQuery.length >= 2 && (
+          {showLookupRow && (
               <button
                 type="button"
                 className="result-card lookup-result"
@@ -695,13 +697,16 @@ export function SearchPage({
                   </span>
                   <span className="gloss">{t("search.lookupHint")}</span>
                 </span>
-                <span className="result-arrow" aria-hidden="true">
-                  →
-                </span>
+                <ChevronRight
+                  className="result-chevron"
+                  size={20}
+                  aria-hidden="true"
+                />
               </button>
             )}
 
           {!searching &&
+            !showLookupRow &&
             total === 0 &&
             spellingSuggestions.length === 0 && (
             <div className="empty-card">
@@ -718,9 +723,6 @@ export function SearchPage({
                   ? t("search.openingEnglishBody")
                   : t("search.emptyBody")}
               </p>
-              {!englishLoading && !aiProvider && (
-                <p className="settings-hint">{t("ai.notConfigured")}</p>
-              )}
               {!englishLoading && examples.length > 0 && (
                 <div className="empty-examples">
                   {examples.map((example) => (
@@ -799,17 +801,22 @@ export function SearchPage({
                             {row.headword}
                           </span>
                           <span className="history-copy">
-                            <span className="en-phonetic" lang="en">
-                              {row.phonetic
-                                ? `/${row.phonetic}/`
-                                : t("common.english")}
-                            </span>
+                            {row.phonetic && (
+                              <span className="en-phonetic" lang="en">
+                                /{row.phonetic}/
+                              </span>
+                            )}
                             <span className="history-gloss" lang="zh">
                               {row.gloss ?? t("common.viewEntry")}
                             </span>
                           </span>
                         </>
                       )}
+                      <ChevronRight
+                        className="row-chevron"
+                        size={18}
+                        aria-hidden="true"
+                      />
                     </button>
                     <button
                       type="button"

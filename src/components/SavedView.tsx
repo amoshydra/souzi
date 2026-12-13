@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Star, Trash2 } from "lucide-react";
+import { ChevronRight, Star, Trash2 } from "lucide-react";
 import type { EnglishSavedWord, UserWord } from "../types";
 import type { AiSavedTerm } from "../lib/db";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -122,14 +122,19 @@ export function SavedView({
                       {row.pinyin}
                     </span>
                   ) : null
-                ) : (
+                ) : row.phonetic ? (
                   <span className="en-phonetic" lang="en">
-                    {row.phonetic ? `/${row.phonetic}/` : t("common.english")}
+                    /{row.phonetic}/
                   </span>
-                )}
+                ) : null}
                 <span className="gloss" lang={row.direction === "zh" ? "en" : "zh"}>
                   {row.gloss ?? t("common.viewEntry")}
                 </span>
+                <ChevronRight
+                  className="row-chevron"
+                  size={18}
+                  aria-hidden="true"
+                />
               </button>
               <button
                 type="button"

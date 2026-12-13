@@ -4294,8 +4294,6 @@ html:lang(zh) .en-match-kind {
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
   cursor: pointer;
 }
 
@@ -4976,16 +4974,17 @@ html:lang(zh) .en-match-kind {
   color: var(--muted);
   font: inherit;
   font-size: 0.78rem;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-  text-underline-offset: 0.15em;
   cursor: pointer;
+}
+
+.example-words::before {
+  content: "+ ";
+  color: var(--jade-2);
 }
 
 .example-words:hover,
 .example-words:focus-visible {
   color: var(--jade);
-  text-decoration-color: var(--jade);
 }
 
 .example-word-list {
@@ -5158,17 +5157,6 @@ html:lang(zh) .en-match-kind {
   min-height: 28px;
 }
 
-.result-online {
-  margin-left: 0.5rem;
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--jade-2);
-  border-radius: 999px;
-  color: var(--jade-2);
-  font-size: 0.65rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .settings-toggle {
   display: flex;
   align-items: center;
@@ -5194,15 +5182,21 @@ html:lang(zh) .en-match-kind {
   background: var(--surface-2);
 }
 
-.result-arrow {
-  color: var(--jade-2);
-  font-size: 1.1rem;
-  transition: color 0.14s ease, transform 0.14s ease;
+.result-chevron {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  padding: 0.35rem;
+  border-radius: 999px;
+  color: var(--jade);
+  background: var(--jade-soft);
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
 }
 
-.result-card:hover .result-arrow,
-.result-card:focus-visible .result-arrow {
-  color: var(--jade);
+.result-card:hover .result-chevron,
+.result-card:focus-visible .result-chevron {
+  background: var(--jade);
+  color: var(--surface);
   transform: translateX(0.15rem);
 }
 
@@ -5210,8 +5204,48 @@ html:lang(zh) .en-match-kind {
   margin-bottom: 0.75rem;
 }
 
-.tap-hint {
-  margin: 0.25rem 0 0.6rem;
-  color: var(--muted);
-  font-size: 0.8rem;
+/* Word lists: link treatment and navigation chevron, same as search results */
+.history-main,
+.saved-main {
+  position: relative;
+  padding-right: 2.4rem;
+}
+
+.row-chevron {
+  position: absolute;
+  right: 0.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.28rem;
+  border-radius: 999px;
+  color: var(--jade);
+  background: var(--jade-soft);
+  flex: 0 0 auto;
+}
+
+.history-main:active,
+.saved-main:active {
+  background: var(--surface-2);
+}
+
+/* Keep the headword whole; the gloss may truncate instead. */
+.history-main .history-en-word,
+.history-main .history-hanzi {
+  flex: 0 0 auto;
+}
+
+.history-gloss {
+  text-overflow: ellipsis;
+}
+
+.history-remove {
+  margin-left: 0.35rem;
+}
+
+.sense-more:hover,
+.sense-more:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }

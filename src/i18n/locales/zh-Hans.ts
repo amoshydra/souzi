@@ -140,6 +140,8 @@ export const zhHans = {
     tapToOpen: "点击词语即可打开词条",
     lookupHint: "查询这个词",
     openLookupAria: "打开“{{term}}”的词条",
+    englishGroup: "英文",
+    chineseGroup: "中文",
   },
 
   entry: {

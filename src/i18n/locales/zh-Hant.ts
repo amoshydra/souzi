@@ -140,6 +140,8 @@ export const zhHant = {
     tapToOpen: "點擊詞語即可開啟詞條",
     lookupHint: "查詢這個詞",
     openLookupAria: "開啟「{{term}}」的詞條",
+    englishGroup: "英文",
+    chineseGroup: "中文",
   },
 
   entry: {

@@ -422,7 +422,9 @@ export function LookupView({
         {(entry?.confidence ?? 1) < 0.4 && (
           <p className="lookup-status">{t("ai.mayBeWrong")}</p>
         )}
-        {entry?.caveat && (entry.caveat.zh || entry.caveat.en) && (
+        {entry?.caveat &&
+          (entry.confidence ?? 1) < 0.7 &&
+          (entry.caveat.zh || entry.caveat.en) && (
           <div
             className={`lookup-caveat ${(entry.confidence ?? 1) < 0.4 ? "lookup-caveat-warn" : ""}`}
           >

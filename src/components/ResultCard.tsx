@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Entry } from "../types";
 
@@ -33,9 +34,7 @@ export function ResultCard({
           {remaining > 0 ? ` · +${remaining}` : ""}
         </span>
       </span>
-      <span className="result-arrow" aria-hidden="true">
-        →
-      </span>
+      <ChevronRight className="result-chevron" size={20} aria-hidden="true" />
     </button>
   );
 }
