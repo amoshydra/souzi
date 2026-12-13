@@ -27,6 +27,7 @@ import {
   exampleSentencesFor,
   exchangeForms,
 } from "../lib/example-sentences";
+import { ExampleAudioButton } from "./ExampleAudioButton";
 import {
   buildEnglishSenseView,
   chineseGlossCandidates,
@@ -370,6 +371,11 @@ export function EnglishEntryView({
                         </span>
                       ),
                   )}
+                  <ExampleAudioButton
+                    text={example.text}
+                    lang="en"
+                    onToast={onToast}
+                  />
                 </p>
                 <p
                   className="example-translation"
@@ -382,6 +388,11 @@ export function EnglishEntryView({
                   }
                 >
                   {example.translation}
+                  <ExampleAudioButton
+                    text={example.translation}
+                    lang="zh"
+                    onToast={onToast}
+                  />
                 </p>
               </li>
             ))}

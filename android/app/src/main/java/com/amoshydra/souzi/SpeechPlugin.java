@@ -89,6 +89,12 @@ public class SpeechPlugin extends Plugin {
                 }
 
                 @Override
+                public void onStop(String utteranceId, boolean interrupted) {
+                    // A stop is a normal end for the caller, not a failure.
+                    notifySpeakDone(utteranceId, null);
+                }
+
+                @Override
                 public void onError(String utteranceId, int errorCode) {
                     notifySpeakDone(utteranceId, "tts_error_" + errorCode);
                 }
