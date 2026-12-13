@@ -454,7 +454,7 @@ export function LookupView({
             )}
             <button
               type="button"
-              className="button button-secondary entry-action"
+              className="entry-text-action"
               onClick={() => void speak()}
             >
               <Volume2 size={18} aria-hidden="true" />
@@ -462,7 +462,7 @@ export function LookupView({
             </button>
             <button
               type="button"
-              className="button button-secondary entry-action"
+              className="entry-text-action"
               onClick={() => void copy()}
             >
               <Copy size={18} aria-hidden="true" />
@@ -471,10 +471,10 @@ export function LookupView({
             {localEntry && onOpenLocal && (
               <button
                 type="button"
-                className="button button-secondary entry-action"
+                className="entry-local-link"
                 onClick={() => onOpenLocal(localEntry.kind, localEntry.id)}
               >
-                <span>{t("ai.dictionaryEntry")}</span>
+                {t("ai.dictionaryEntry")}
               </button>
             )}
           </div>
@@ -668,16 +668,17 @@ export function LookupView({
           <span className="lookup-meta-actions">
             <button
               type="button"
-              className="button button-secondary button-small"
+              className="text-action"
               onClick={() => void regenerate()}
               disabled={updating}
               aria-busy={updating}
             >
+              <RefreshCw size={15} aria-hidden="true" />
               {updating ? t("ai.adding") : t("ai.regenerate")}
             </button>
             <button
               type="button"
-              className="button button-secondary button-small"
+              className="text-action"
               onClick={() => void report()}
             >
               {t("ai.report")}
@@ -802,19 +803,22 @@ function ChipGroup({
   return (
     <section className="panel">
       <h2 className="panel-kicker">{label}</h2>
-      <div className="form-chips">
+      <ul className="pair-list">
         {items.map((item) => (
-          <button
-            type="button"
-            className="form-chip form-chip-button"
-            key={`${item.main}-${item.gloss}`}
-            onClick={() => onOpenLookup(item.main)}
-          >
-            <span className="chip-main">{item.main}</span>
-            {item.gloss && <span className="chip-gloss">{item.gloss}</span>}
-          </button>
+          <li className="pair-row" key={`${item.main}-${item.gloss}`}>
+            <button
+              type="button"
+              className="pair-button"
+              onClick={() => onOpenLookup(item.main)}
+            >
+              <span className="pair-main">{item.main}</span>
+              {item.gloss && item.gloss !== item.main && (
+                <span className="pair-gloss">{item.gloss}</span>
+              )}
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

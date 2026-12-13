@@ -247,15 +247,6 @@ export function EntryView({
         <div className="entry-actions">
           <button
             type="button"
-            className="button button-secondary entry-action"
-            onClick={handleSpeak}
-            aria-label={t("a11y.listenTo", { word: entry.simp })}
-          >
-            <Volume2 size={19} aria-hidden="true" />
-            <span>{t("entry.listen")}</span>
-          </button>
-          <button
-            type="button"
             className={`button button-secondary entry-action ${
               starred ? "entry-action-saved" : ""
             }`}
@@ -274,7 +265,16 @@ export function EntryView({
           </button>
           <button
             type="button"
-            className="button button-secondary entry-action"
+            className="entry-text-action"
+            onClick={handleSpeak}
+            aria-label={t("a11y.listenTo", { word: entry.simp })}
+          >
+            <Volume2 size={19} aria-hidden="true" />
+            <span>{t("entry.listen")}</span>
+          </button>
+          <button
+            type="button"
+            className="entry-text-action"
             onClick={handleCopy}
             aria-label={t("a11y.copyWord")}
           >

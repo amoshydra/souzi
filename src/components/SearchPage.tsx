@@ -812,11 +812,6 @@ export function SearchPage({
                           </span>
                         </>
                       )}
-                      <ChevronRight
-                        className="row-chevron"
-                        size={18}
-                        aria-hidden="true"
-                      />
                     </button>
                     <button
                       type="button"

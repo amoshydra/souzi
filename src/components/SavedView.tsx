@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Star, Trash2 } from "lucide-react";
+import { Star, Trash2 } from "lucide-react";
 import type { EnglishSavedWord, UserWord } from "../types";
 import type { AiSavedTerm } from "../lib/db";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -79,7 +79,6 @@ export function SavedView({
   return (
     <div className="page saved-page">
       <header className="page-heading">
-        <div className="section-kicker">{t("saved.kicker")}</div>
         <h1>{t("saved.title")}</h1>
         <p>
           {rows.length > 0
@@ -130,20 +129,14 @@ export function SavedView({
                 <span className="gloss" lang={row.direction === "zh" ? "en" : "zh"}>
                   {row.gloss ?? t("common.viewEntry")}
                 </span>
-                <ChevronRight
-                  className="row-chevron"
-                  size={18}
-                  aria-hidden="true"
-                />
               </button>
               <button
                 type="button"
-                className="button button-ghost button-small saved-remove"
+                className="saved-remove"
                 onClick={row.remove}
                 aria-label={t("a11y.removeSaved", { word: row.headword })}
               >
-                <Trash2 size={17} aria-hidden="true" />
-                {t("saved.remove")}
+                <Trash2 size={18} aria-hidden="true" />
               </button>
             </article>
           ))}

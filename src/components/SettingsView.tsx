@@ -39,7 +39,6 @@ export function SettingsView({
   return (
     <div className="page settings-page">
       <header className="page-heading">
-        <div className="section-kicker">{t("settings.kicker")}</div>
         <h1>{t("settings.title")}</h1>
         <p>{t("settings.subtitle")}</p>
       </header>
@@ -58,7 +57,7 @@ export function SettingsView({
         )}
         <button
           type="button"
-          className="button button-secondary"
+          className="text-action"
           onClick={onDownloads}
         >
           {t("settings.open")}
@@ -69,7 +68,7 @@ export function SettingsView({
         <div className="settings-card-head">
           <div>
             <h2>{t("settings.textSizeTitle")}</h2>
-            <p>{t("settings.textSizeBody")}</p>
+            <p id="text-size-help">{t("settings.textSizeBody")}</p>
           </div>
         </div>
         <div className="text-size-row">
@@ -90,9 +89,6 @@ export function SettingsView({
           />
           <output>{scale}%</output>
         </div>
-        <p id="text-size-help" className="settings-hint">
-          {t("settings.textSizeBody")}
-        </p>
       </section>
 
       <section className="settings-card">
@@ -157,10 +153,10 @@ export function SettingsView({
         </div>
         <button
           type="button"
-          className="button button-secondary"
+          className="text-action"
           onClick={onAbout}
         >
-          {t("settings.aboutButton")}
+          {t("settings.open")}
         </button>
       </section>
 

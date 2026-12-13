@@ -168,7 +168,7 @@ export function AiProviderCard({
           </datalist>
           <button
             type="button"
-            className="button button-secondary button-small"
+            className="button button-ghost button-small"
             onClick={() => void loadModels()}
             disabled={busy !== null || !baseUrl || !apiKey}
           >
@@ -188,7 +188,7 @@ export function AiProviderCard({
         </button>
         <button
           type="button"
-          className="button button-secondary button-small"
+          className="button button-ghost button-small"
           onClick={save}
           disabled={!baseUrl || !model}
         >
