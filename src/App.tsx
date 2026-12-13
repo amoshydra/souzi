@@ -774,6 +774,7 @@ export default function App() {
               onOpenLocal={(kind, id) =>
                 navigate({ name: "entry", kind, id })
               }
+              lexiconReady={Boolean(englishIndex || index)}
               isKnownWord={
                 englishIndex && !fullEnglishMeta
                   ? (word) =>

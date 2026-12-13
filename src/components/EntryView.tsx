@@ -13,7 +13,13 @@ import type {
   RelatedWordGroups,
   UserWord,
 } from "../types";
-import { addHistory, getEntriesByIds, getEntryBySimp, toggleFavorite } from "../lib/db";
+import {
+  addHistory,
+  addRecentLookup,
+  getEntriesByIds,
+  getEntryBySimp,
+  toggleFavorite,
+} from "../lib/db";
 import { speakChinese } from "../lib/speech";
 import { chineseLevelSignals } from "../lib/level";
 import { LevelLine } from "./LevelLine";
@@ -78,6 +84,14 @@ export function EntryView({
       setEntry(found);
       setLoading(false);
       void addHistory(found);
+      void addRecentLookup({
+        term: found.simp,
+        direction: "zh",
+        headword: found.simp,
+        pinyin: found.pinyin,
+        gloss: found.definitions[0],
+        localId: found.id,
+      });
 
       const uniqueCharacters = [...new Set([...found.simp])].slice(0, 6);
       const characterEntries = await Promise.all(

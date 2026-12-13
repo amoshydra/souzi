@@ -84,16 +84,37 @@ interface SouziDB extends DBSchema {
   };
   aiFavorites: {
     key: string;
-    value: { term: string; direction: "en" | "zh"; headword: string; savedAt: number };
+    value: {
+      term: string;
+      direction: "en" | "zh";
+      headword: string;
+      pinyin?: string;
+      phonetic?: string;
+      gloss?: string;
+      savedAt: number;
+    };
   };
   aiHistory: {
     key: string;
     value: { term: string; direction: "en" | "zh"; headword: string; viewedAt: number };
   };
+  recentLookups: {
+    key: string;
+    value: {
+      term: string;
+      direction: "en" | "zh";
+      headword: string;
+      pinyin?: string;
+      phonetic?: string;
+      gloss?: string;
+      localId?: number;
+      viewedAt: number;
+    };
+  };
 }
 
 const DB_NAME = "souzi";
-const DB_VERSION = 8;
+const DB_VERSION = 9;
 
 let dbPromise: Promise<IDBPDatabase<SouziDB>> | null = null;
 let cachedIndex: SearchIndex | null = null;
@@ -155,6 +176,9 @@ export function getDB(): Promise<IDBPDatabase<SouziDB>> {
         }
         if (!db.objectStoreNames.contains("aiHistory")) {
           db.createObjectStore("aiHistory", { keyPath: "term" });
+        }
+        if (!db.objectStoreNames.contains("recentLookups")) {
+          db.createObjectStore("recentLookups", { keyPath: "term" });
         }
       },
     });
@@ -724,6 +748,9 @@ export type AiSavedTerm = {
   term: string;
   direction: "en" | "zh";
   headword: string;
+  pinyin?: string;
+  phonetic?: string;
+  gloss?: string;
   savedAt: number;
 };
 
@@ -743,6 +770,7 @@ export async function toggleAiFavorite(
   term: string,
   direction: "en" | "zh",
   headword: string,
+  details: { pinyin?: string; phonetic?: string; gloss?: string } = {},
 ): Promise<boolean> {
   const db = await getDB();
   const existing = await db.get("aiFavorites", term);
@@ -750,7 +778,15 @@ export async function toggleAiFavorite(
     await db.delete("aiFavorites", term);
     return false;
   }
-  await db.put("aiFavorites", { term, direction, headword, savedAt: Date.now() });
+  await db.put("aiFavorites", {
+    term,
+    direction,
+    headword,
+    pinyin: details.pinyin,
+    phonetic: details.phonetic,
+    gloss: details.gloss,
+    savedAt: Date.now(),
+  });
   return true;
 }
 
@@ -784,4 +820,42 @@ export async function listAiHistory(): Promise<AiRecentTerm[]> {
   const db = await getDB();
   const items = await db.getAll("aiHistory");
   return items.sort((a, b) => b.viewedAt - a.viewedAt).slice(0, 20);
+}
+
+export type RecentLookup = {
+  term: string;
+  direction: "en" | "zh";
+  headword: string;
+  pinyin?: string;
+  phonetic?: string;
+  gloss?: string;
+  localId?: number;
+  viewedAt: number;
+};
+
+export async function addRecentLookup(value: Omit<RecentLookup, "viewedAt">): Promise<void> {
+  const db = await getDB();
+  await db.put("recentLookups", { ...value, viewedAt: Date.now() });
+  const all = await db.getAll("recentLookups");
+  if (all.length > 40) {
+    for (const item of all.sort((a, b) => a.viewedAt - b.viewedAt).slice(0, all.length - 40)) {
+      await db.delete("recentLookups", item.term);
+    }
+  }
+}
+
+export async function listRecentLookups(): Promise<RecentLookup[]> {
+  const db = await getDB();
+  const items = await db.getAll("recentLookups");
+  return items.sort((a, b) => b.viewedAt - a.viewedAt);
+}
+
+export async function removeRecentLookup(term: string): Promise<void> {
+  const db = await getDB();
+  await db.delete("recentLookups", term);
+}
+
+export async function clearRecentLookups(): Promise<void> {
+  const db = await getDB();
+  await db.clear("recentLookups");
 }

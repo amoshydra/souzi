@@ -20,6 +20,8 @@ import {
   listAiHistory,
   listEnglishHistory,
   listHistory,
+  listRecentLookups,
+  removeRecentLookup,
   removeEnglishHistory,
   removeHistory,
 } from "../lib/db";
@@ -57,9 +59,16 @@ type EnglishHit = {
   rank: number;
 };
 
-type RecentItem =
-  | { kind: "zh"; data: HistoryWord }
-  | { kind: "en"; data: EnglishHistoryWord };
+type RecentRow = {
+  term: string;
+  direction: "en" | "zh";
+  headword: string;
+  pinyin?: string;
+  phonetic?: string;
+  gloss?: string;
+  localId?: number;
+  viewedAt: number;
+};
 
 const HAN = /[\u3400-\u9fff]/;
 const TONE_MARK = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]/i;
@@ -105,10 +114,7 @@ export function SearchPage({
   const [englishHits, setEnglishHits] = useState<EnglishHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [showSearchSpinner, setShowSearchSpinner] = useState(false);
-  const [history, setHistory] = useState<RecentItem[]>([]);
-  const [aiRecent, setAiRecent] = useState<
-    { term: string; direction: "en" | "zh"; headword: string }[]
-  >([]);
+  const [recent, setRecent] = useState<RecentRow[]>([]);
   const [examples, setExamples] = useState<string[]>([]);
   const [aiProvider, setAiProvider] = useState<AiProviderConfig | null>(() => loadAiProvider());
 
@@ -175,17 +181,63 @@ export function SearchPage({
 
   useEffect(() => {
     let active = true;
-    Promise.all([listHistory(), listEnglishHistory(), listAiHistory()]).then(
-      ([zh, en, ai]) => {
+    Promise.all([
+      listRecentLookups(),
+      listHistory(),
+      listEnglishHistory(),
+      listAiHistory(),
+    ]).then(([lookups, zh, en, ai]) => {
       if (!active) return;
-      setAiRecent(ai.slice(0, 5));
-      const items: RecentItem[] = [
-        ...zh.map((data) => ({ kind: "zh" as const, data })),
-        ...en.map((data) => ({ kind: "en" as const, data })),
-      ]
-        .sort((a, b) => b.data.viewedAt - a.data.viewedAt)
-        .slice(0, 6);
-      setHistory(items);
+      const rows: RecentRow[] = lookups.map((item) => ({
+        term: item.term,
+        direction: item.direction,
+        headword: item.headword,
+        pinyin: item.pinyin,
+        phonetic: item.phonetic,
+        gloss: item.gloss,
+        localId: item.localId,
+        viewedAt: item.viewedAt,
+      }));
+      const seen = new Set(rows.map((row) => row.term));
+      for (const item of zh) {
+        const term = item.simp;
+        if (seen.has(term)) continue;
+        seen.add(term);
+        rows.push({
+          term,
+          direction: "zh",
+          headword: item.simp,
+          pinyin: item.pinyin,
+          gloss: item.definitions[0],
+          viewedAt: item.viewedAt,
+        });
+      }
+      for (const item of en) {
+        const term = item.word.toLowerCase();
+        if (seen.has(term)) continue;
+        seen.add(term);
+        rows.push({
+          term,
+          direction: "en",
+          headword: item.word,
+          phonetic: item.phonetic,
+          gloss: item.translations[0],
+          localId: item.id,
+          viewedAt: item.viewedAt,
+        });
+      }
+      for (const item of ai) {
+        const term = item.term.trim().toLowerCase();
+        if (seen.has(term)) continue;
+        seen.add(term);
+        rows.push({
+          term,
+          direction: item.direction,
+          headword: item.headword,
+          viewedAt: item.viewedAt,
+        });
+      }
+      setRecent(rows.sort((a, b) => b.viewedAt - a.viewedAt).slice(0, 8));
     });
     return () => {
       active = false;
@@ -391,14 +443,12 @@ export function SearchPage({
     inputRef.current?.focus();
   };
 
-  const handleRemoveRecent = async (item: RecentItem) => {
+  const handleRemoveRecent = async (row: RecentRow) => {
     try {
-      if (item.kind === "zh") {
-        await removeHistory(item.data.simp);
-      } else {
-        await removeEnglishHistory(item.data.key);
-      }
-      setHistory((current) => current.filter((entry) => entry !== item));
+      await removeRecentLookup(row.term);
+      if (row.direction === "zh") await removeHistory(row.term);
+      else await removeEnglishHistory(row.term);
+      setRecent((current) => current.filter((item) => item.term !== row.term));
       onToast(t("search.removedRecent"));
     } catch {
       onToast(t("search.removeRecentError"), "error");
@@ -422,7 +472,6 @@ export function SearchPage({
             <EnglishResultCard
               key={`en-${hit.entry.id}`}
               entry={hit.entry}
-              online={Boolean(aiProvider)}
               onOpen={(id) =>
                 aiProvider
                   ? onOpenLookup?.(hit.entry.word)
@@ -446,7 +495,6 @@ export function SearchPage({
             <ResultCard
               key={`zh-${hit.entry.id}`}
               entry={hit.entry}
-              online={Boolean(aiProvider)}
               onOpen={(id) =>
                 aiProvider
                   ? onOpenLookup?.(hit.entry.simp)
@@ -665,68 +713,58 @@ export function SearchPage({
       ) : (
         <div className="home-sections">
           {homePrompt}
-          {history.length > 0 && (
+          {recent.length > 0 && (
             <section className="home-section">
               <div className="section-head">
                 <div>
                   <h2 className="section-title">{t("search.recentWords")}</h2>
                 </div>
-
               </div>
               <div className="history-list">
-                {history.map((item) => (
-                  <div
-                    className="history-item"
-                    key={
-                      item.kind === "zh"
-                        ? `zh:${item.data.simp}`
-                        : `en:${item.data.key}`
-                    }
-                  >
+                {recent.map((row) => (
+                  <div className="history-item" key={row.term}>
                     <button
                       type="button"
                       className="history-main"
                       onClick={() => {
-                        const term =
-                          item.kind === "zh" ? item.data.simp : item.data.word;
-                        if (aiProvider && term) {
-                          onOpenLookup?.(term);
-                          return;
+                        if (aiProvider) {
+                          onOpenLookup?.(row.term);
+                        } else if (row.direction === "zh") {
+                          onOpenSimp(row.term);
+                        } else if (row.localId) {
+                          onOpenEnglish(row.localId);
+                        } else {
+                          onOpenLookup?.(row.term);
                         }
-                        item.kind === "zh"
-                          ? onOpenSimp(item.data.simp)
-                          : onOpenEnglish(item.data.id);
                       }}
                     >
-                      {item.kind === "zh" ? (
+                      {row.direction === "zh" ? (
                         <>
                           <span className="hanzi history-hanzi" lang="zh-Hans">
-                            {item.data.simp}
+                            {row.headword}
                           </span>
                           <span className="history-copy">
                             <span className="pinyin" lang="zh-Latn">
-                              {item.data.pinyin}
+                              {row.pinyin ?? ""}
                             </span>
                             <span className="history-gloss" lang="en">
-                              {item.data.definitions[0] ??
-                                t("common.viewEntry")}
+                              {row.gloss ?? t("common.viewEntry")}
                             </span>
                           </span>
                         </>
                       ) : (
                         <>
                           <span className="en-word history-en-word" lang="en">
-                            {item.data.word}
+                            {row.headword}
                           </span>
                           <span className="history-copy">
                             <span className="en-phonetic" lang="en">
-                              {item.data.phonetic
-                                ? `/${item.data.phonetic}/`
+                              {row.phonetic
+                                ? `/${row.phonetic}/`
                                 : t("common.english")}
                             </span>
                             <span className="history-gloss" lang="zh">
-                              {item.data.translations[0] ??
-                                t("common.viewEntry")}
+                              {row.gloss ?? t("common.viewEntry")}
                             </span>
                           </span>
                         </>
@@ -735,46 +773,10 @@ export function SearchPage({
                     <button
                       type="button"
                       className="history-remove"
-                      onClick={() => void handleRemoveRecent(item)}
-                      aria-label={t("a11y.removeRecent", {
-                        word:
-                          item.kind === "zh" ? item.data.simp : item.data.word,
-                      })}
+                      onClick={() => void handleRemoveRecent(row)}
+                      aria-label={t("a11y.removeRecent", { word: row.headword })}
                     >
                       <X size={15} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {aiRecent.length > 0 && (
-            <section className="home-section">
-              <div className="section-head">
-                <div>
-                  <h2 className="section-title">{t("ai.online")}</h2>
-                </div>
-              </div>
-              <div className="history-list">
-                {aiRecent.map((item) => (
-                  <div className="history-item" key={item.term}>
-                    <button
-                      type="button"
-                      className="history-main"
-                      onClick={() => onOpenLookup?.(item.term)}
-                    >
-                      <span
-                        className="en-word history-en-word"
-                        lang={item.direction === "zh" ? "zh-Hans" : "en"}
-                      >
-                        {item.headword}
-                      </span>
-                      <span className="history-copy">
-                        <span className="history-gloss">
-                          {item.direction === "zh" ? "中文" : "English"}
-                        </span>
-                      </span>
                     </button>
                   </div>
                 ))}

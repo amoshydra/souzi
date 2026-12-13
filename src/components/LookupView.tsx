@@ -20,6 +20,7 @@ import {
 import {
   addAiHistory,
   addEnglishHistory,
+  addRecentLookup,
   addHistory,
   getDB,
   getEnglishEntryByWord,
@@ -71,6 +72,7 @@ export function LookupView({
   onSavedChange,
   onOpenLocal,
   isKnownWord,
+  lexiconReady = true,
   onToast,
 }: {
   term: string;
@@ -81,6 +83,7 @@ export function LookupView({
   onSavedChange?: () => void;
   onOpenLocal?: (kind: "en" | "zh", id: number) => void;
   isKnownWord?: (word: string) => boolean;
+  lexiconReady?: boolean;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -119,7 +122,7 @@ export function LookupView({
         setMeta(cached.meta);
         setReused(cached.reused);
         setLoaded(true);
-        setStatus(t("ai.savedCopy"));
+        setStatus(t("ai.entryReady"));
       }
       if (!config) {
         setLoaded(true);
@@ -142,7 +145,7 @@ export function LookupView({
         setEntry(result.entry);
         setMeta(result.meta);
         setReused(result.reused);
-        setStatus(t("ai.generated"));
+        setStatus(t("ai.entryReady"));
       } catch (caught) {
         if (!active) return;
         setStatus(t("ai.failed"));
@@ -161,6 +164,7 @@ export function LookupView({
   }, [term, direction, t]);
 
   useEffect(() => {
+    if (!lexiconReady) return;
     let active = true;
     const check = async () => {
       setCanSave(true);
@@ -191,7 +195,7 @@ export function LookupView({
     return () => {
       active = false;
     };
-  }, [term]);
+  }, [term, lexiconReady]);
 
   useEffect(() => {
     if (isHan(term)) {
@@ -212,14 +216,31 @@ export function LookupView({
     if (historyTerm.current === term) return;
     historyTerm.current = term;
     const remember = async () => {
+      const normalized = term.trim().toLowerCase();
       if (isHan(term)) {
         const local = await getEntryBySimp(term);
         if (local) await addHistory(local);
-        else await addAiHistory(term.trim().toLowerCase(), "zh", term);
+        else await addAiHistory(normalized, "zh", term);
+        await addRecentLookup({
+          term: normalized,
+          direction: "zh",
+          headword: entry.headword,
+          pinyin: entry.pinyin ?? local?.pinyin,
+          gloss: local?.definitions[0] ?? entry.senses[0]?.zh ?? "",
+          localId: local?.id,
+        });
       } else {
         const local = await getEnglishEntryByWord(term);
         if (local) await addEnglishHistory(local);
-        else await addAiHistory(term.trim().toLowerCase(), "en", term);
+        else await addAiHistory(normalized, "en", term);
+        await addRecentLookup({
+          term: normalized,
+          direction: "en",
+          headword: entry.headword,
+          phonetic: local?.phonetic,
+          gloss: local?.translations[0] ?? entry.senses[0]?.zh ?? "",
+          localId: local?.id,
+        });
       }
     };
     void remember();
@@ -228,17 +249,26 @@ export function LookupView({
   const toggleSave = async () => {
     if (isHan(term)) {
       const local = await getEntryBySimp(term);
+      const gloss = local?.definitions[0] ?? entry?.senses[0]?.zh;
       const next = local
         ? await toggleFavorite(local)
-        : await toggleAiFavorite(term.trim().toLowerCase(), "zh", entry?.headword ?? term);
+        : await toggleAiFavorite(term.trim().toLowerCase(), "zh", entry?.headword ?? term, {
+            pinyin: entry?.pinyin,
+            gloss,
+          });
       setSaved(next);
       onToast(next ? t("entry.saved") : t("entry.save"));
       onSavedChange?.();
     } else {
       const local = await getEnglishEntryByWord(term);
+      const gloss = local?.translations[0] ?? entry?.senses[0]?.zh;
+      const phonetic = local ? local.phonetic : undefined;
       const next = local
         ? await toggleEnglishFavorite(local)
-        : await toggleAiFavorite(term.trim().toLowerCase(), "en", entry?.headword ?? term);
+        : await toggleAiFavorite(term.trim().toLowerCase(), "en", entry?.headword ?? term, {
+            phonetic,
+            gloss,
+          });
       setSaved(next);
       onToast(next ? t("entry.saved") : t("entry.save"));
       onSavedChange?.();
@@ -389,29 +419,17 @@ export function LookupView({
             <span className="entry-pinyin" lang="zh-Latn">{entry.pinyin}</span>
           </div>
         )}
-        <div className="lookup-badges">
-          <span className={`lookup-badge ${error ? "lookup-badge-low" : "lookup-badge-live"}`}>
-            {error
-              ? t("ai.failed")
-              : entry
-                ? t("ai.generated")
-                : provider
-                  ? t("ai.generating")
-                  : t("ai.offline")}
-          </span>
-          {!provider && entry && (
-            <span className="lookup-badge">{t("ai.savedCopy")}</span>
-          )}
-          {entry && (entry.confidence ?? 1) < 0.4 && (
-            <span className="lookup-badge lookup-badge-low">
-              {t("ai.mayBeWrong")}
-            </span>
-          )}
-        </div>
+        {(entry?.confidence ?? 1) < 0.4 && (
+          <p className="lookup-status">{t("ai.mayBeWrong")}</p>
+        )}
         {entry?.caveat && (entry.caveat.zh || entry.caveat.en) && (
-          <div className={`lookup-caveat ${(entry.confidence ?? 1) < 0.4 ? "lookup-caveat-warn" : ""}`}>
+          <div
+            className={`lookup-caveat ${(entry.confidence ?? 1) < 0.4 ? "lookup-caveat-warn" : ""}`}
+          >
             <p lang={primaryLang === "en" ? "en" : "zh-Hans"}>
-              {primaryLang === "en" ? entry.caveat.en || entry.caveat.zh : entry.caveat.zh || entry.caveat.en}
+              {primaryLang === "en"
+                ? entry.caveat.en || entry.caveat.zh
+                : entry.caveat.zh || entry.caveat.en}
             </p>
             <p lang={secondaryLang === "en" ? "en" : "zh-Hans"}>
               {secondaryLang === "en" ? entry.caveat.en : entry.caveat.zh}
@@ -645,9 +663,6 @@ export function LookupView({
 
       {entry && (
         <footer className="lookup-meta">
-          {meta?.model && (
-            <span>{t("ai.byModel", { model: meta.model })}</span>
-          )}
           <span className="lookup-meta-actions">
             <button
               type="button"

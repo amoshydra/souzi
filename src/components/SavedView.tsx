@@ -4,6 +4,18 @@ import type { EnglishSavedWord, UserWord } from "../types";
 import type { AiSavedTerm } from "../lib/db";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
+type Row = {
+  key: string;
+  direction: "en" | "zh";
+  headword: string;
+  pinyin?: string;
+  phonetic?: string;
+  gloss?: string;
+  savedAt: number;
+  open: () => void;
+  remove: () => void;
+};
+
 export function SavedView({
   favorites,
   englishFavorites,
@@ -29,8 +41,40 @@ export function SavedView({
 }) {
   const { t } = useTranslation();
   useDocumentTitle(t("saved.title"));
-  const total =
-    favorites.length + englishFavorites.length + lookupFavorites.length;
+
+  const rows: Row[] = [
+    ...favorites.map((item) => ({
+      key: `zh:${item.simp}`,
+      direction: "zh" as const,
+      headword: item.simp,
+      pinyin: item.pinyin,
+      gloss: item.definitions.slice(0, 2).join(" · "),
+      savedAt: item.savedAt,
+      open: () => onOpenSimp(item.simp),
+      remove: () => onRemove(item.simp),
+    })),
+    ...englishFavorites.map((item) => ({
+      key: `en:${item.key}`,
+      direction: "en" as const,
+      headword: item.word,
+      phonetic: item.phonetic,
+      gloss: item.translations.slice(0, 2).join(" · "),
+      savedAt: item.savedAt,
+      open: () => onOpenEnglish(item.id, item.word),
+      remove: () => onRemoveEnglish(item.key),
+    })),
+    ...lookupFavorites.map((item) => ({
+      key: `lookup:${item.term}`,
+      direction: item.direction,
+      headword: item.headword,
+      pinyin: item.pinyin,
+      phonetic: item.phonetic,
+      gloss: item.gloss,
+      savedAt: item.savedAt,
+      open: () => onOpenLookup?.(item.term),
+      remove: () => onRemoveLookup?.(item.term),
+    })),
+  ].sort((a, b) => b.savedAt - a.savedAt);
 
   return (
     <div className="page saved-page">
@@ -38,13 +82,13 @@ export function SavedView({
         <div className="section-kicker">{t("saved.kicker")}</div>
         <h1>{t("saved.title")}</h1>
         <p>
-          {total > 0
-            ? t("saved.count", { count: total })
+          {rows.length > 0
+            ? t("saved.count", { count: rows.length })
             : t("saved.headerEmpty")}
         </p>
       </header>
 
-      {total === 0 ? (
+      {rows.length === 0 ? (
         <div className="empty-card">
           <div className="empty-icon">
             <Star size={22} aria-hidden="true" />
@@ -56,140 +100,49 @@ export function SavedView({
           </button>
         </div>
       ) : (
-        <>
-          {favorites.length > 0 && (
-            <section
-              className="saved-group"
-              aria-labelledby="saved-chinese-heading"
-            >
-              <h2
-                className="result-group-head"
-                id="saved-chinese-heading"
+        <div className="saved-list">
+          {rows.map((row) => (
+            <article className="saved-item" key={row.key}>
+              <button type="button" className="saved-main" onClick={row.open}>
+                <span className="saved-head">
+                  <span
+                    className={
+                      row.direction === "zh"
+                        ? "hanzi saved-hanzi"
+                        : "en-word saved-en-word"
+                    }
+                    lang={row.direction === "zh" ? "zh-Hans" : "en"}
+                  >
+                    {row.headword}
+                  </span>
+                </span>
+                {row.direction === "zh" ? (
+                  row.pinyin ? (
+                    <span className="pinyin" lang="zh-Latn">
+                      {row.pinyin}
+                    </span>
+                  ) : null
+                ) : (
+                  <span className="en-phonetic" lang="en">
+                    {row.phonetic ? `/${row.phonetic}/` : t("common.english")}
+                  </span>
+                )}
+                <span className="gloss" lang={row.direction === "zh" ? "en" : "zh"}>
+                  {row.gloss ?? t("common.viewEntry")}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="button button-ghost button-small saved-remove"
+                onClick={row.remove}
+                aria-label={t("a11y.removeSaved", { word: row.headword })}
               >
-                <span>{t("saved.chineseWords")}</span>
-                <span>{favorites.length}</span>
-              </h2>
-              <div className="saved-list">
-                {favorites.map((item) => (
-                  <article className="saved-item" key={item.simp}>
-                    <button
-                      type="button"
-                      className="saved-main"
-                      onClick={() => onOpenSimp(item.simp)}
-                    >
-                      <span className="saved-head">
-                        <span className="hanzi saved-hanzi" lang="zh-Hans">
-                          {item.simp}
-                        </span>
-                      </span>
-                      <span className="pinyin" lang="zh-Latn">
-                        {item.pinyin}
-                      </span>
-                      <span className="gloss" lang="en">
-                        {item.definitions.slice(0, 2).join(" · ")}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-ghost button-small saved-remove"
-                      onClick={() => onRemove(item.simp)}
-                      aria-label={t("a11y.removeSaved", { word: item.simp })}
-                    >
-                      <Trash2 size={17} aria-hidden="true" />
-                      {t("saved.remove")}
-                    </button>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {lookupFavorites.length > 0 && (
-            <section
-              className="saved-group"
-              aria-labelledby="saved-lookup-heading"
-            >
-              <h2 className="result-group-head" id="saved-lookup-heading">
-                <span>{t("saved.lookupWords")}</span>
-                <span>{lookupFavorites.length}</span>
-              </h2>
-              <div className="saved-list">
-                {lookupFavorites.map((item) => (
-                  <article className="saved-item" key={item.term}>
-                    <button
-                      type="button"
-                      className="saved-main"
-                      onClick={() => onOpenLookup?.(item.term)}
-                    >
-                      <span className="saved-head">
-                        <span className="en-word saved-en-word" lang={item.direction === "zh" ? "zh-Hans" : "en"}>
-                          {item.headword}
-                        </span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="saved-remove"
-                      aria-label={t("saved.remove")}
-                      onClick={() => onRemoveLookup?.(item.term)}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {englishFavorites.length > 0 && (
-            <section
-              className="saved-group"
-              aria-labelledby="saved-english-heading"
-            >
-              <h2
-                className="result-group-head"
-                id="saved-english-heading"
-              >
-                <span>{t("saved.englishWords")}</span>
-                <span>{englishFavorites.length}</span>
-              </h2>
-              <div className="saved-list">
-                {englishFavorites.map((item) => (
-                  <article className="saved-item" key={item.key}>
-                    <button
-                      type="button"
-                      className="saved-main"
-                      onClick={() => onOpenEnglish(item.id, item.word)}
-                    >
-                      <span className="saved-head">
-                        <span className="en-word saved-en-word" lang="en">
-                          {item.word}
-                        </span>
-                      </span>
-                      <span className="en-phonetic" lang="en">
-                        {item.phonetic
-                          ? `/${item.phonetic}/`
-                          : t("common.english")}
-                      </span>
-                      <span className="gloss" lang="zh">
-                        {item.translations.slice(0, 2).join(" · ")}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-ghost button-small saved-remove"
-                      onClick={() => onRemoveEnglish(item.key)}
-                      aria-label={t("a11y.removeSaved", { word: item.word })}
-                    >
-                      <Trash2 size={17} aria-hidden="true" />
-                      {t("saved.remove")}
-                    </button>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-        </>
+                <Trash2 size={17} aria-hidden="true" />
+                {t("saved.remove")}
+              </button>
+            </article>
+          ))}
+        </div>
       )}
     </div>
   );
