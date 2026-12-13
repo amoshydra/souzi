@@ -15,6 +15,7 @@ import type {
 } from "../types";
 import {
   addEnglishHistory,
+  addRecentLookup,
   getEnglishEntriesByIds,
   getEntryBySimp,
   toggleEnglishFavorite,
@@ -97,6 +98,14 @@ export function EnglishEntryView({
       if (!found) return;
       setEntry(found);
       void addEnglishHistory(found);
+      void addRecentLookup({
+        term: found.word.toLowerCase(),
+        direction: "en",
+        headword: found.word,
+        phonetic: found.phonetic,
+        gloss: found.translations[0],
+        localId: found.id,
+      });
     }
 
     void load();

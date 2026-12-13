@@ -5,11 +5,9 @@ import { summarizeEnglishEntry } from "../lib/english-senses";
 export function EnglishResultCard({
   entry,
   onOpen,
-  online = false,
 }: {
   entry: EnglishEntry;
   onOpen: (id: number) => void;
-  online?: boolean;
 }) {
   const { t } = useTranslation();
   const summary = summarizeEnglishEntry(entry);
@@ -35,7 +33,6 @@ export function EnglishResultCard({
             {entry.word}
           </span>
           {label && <span className="result-pos">{label}</span>}
-          {online && <span className="result-online">{t("ai.online")}</span>}
         </span>
         {entry.phonetic && (
           <span className="en-phonetic" lang="en">

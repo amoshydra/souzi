@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  estimateCost,
-  loadUsage,
-  resetUsage,
-  type AiUsage,
-} from "../lib/ai-usage";
-import { loadAiProvider } from "../lib/ai-provider";
+import { loadUsage, resetUsage, type AiUsage } from "../lib/ai-usage";
 import { deleteAiReport, listAiReports } from "../lib/db";
 import { reportsToJsonl } from "../lib/ai-entry-service";
 import type { StoredAiReport } from "../lib/db";
@@ -15,7 +9,6 @@ export function AiInsightsCard() {
   const { t } = useTranslation();
   const [usage, setUsage] = useState<AiUsage>(() => loadUsage());
   const [reports, setReports] = useState<StoredAiReport[]>([]);
-  const provider = loadAiProvider();
 
   useEffect(() => {
     const refresh = () => setUsage(loadUsage());
@@ -24,11 +17,6 @@ export function AiInsightsCard() {
     return () => window.removeEventListener("souzi-ai-usage", refresh);
   }, []);
 
-  const inputTokens = usage.coreIn + usage.extraIn;
-  const outputTokens = usage.coreOut + usage.extraOut;
-  const cost = provider
-    ? estimateCost(provider.model, inputTokens, outputTokens)
-    : null;
 
   const exportReports = () => {
     const blob = new Blob([reportsToJsonl(reports)], {
@@ -61,18 +49,8 @@ export function AiInsightsCard() {
             <dd>{usage.cacheHits.toLocaleString()}</dd>
           </div>
           <div>
-            <dt>{t("ai.tokens")}</dt>
-            <dd>
-              {(inputTokens / 1000).toFixed(1)}k / {(outputTokens / 1000).toFixed(1)}k
-            </dd>
-          </div>
-          <div>
             <dt>{t("ai.reuseCount")}</dt>
             <dd>{usage.reusedExamples.toLocaleString()}</dd>
-          </div>
-          <div>
-            <dt>{t("ai.estCost")}</dt>
-            <dd>{cost === null ? "—" : `$${cost.toFixed(3)}`}</dd>
           </div>
         </dl>
         <button
