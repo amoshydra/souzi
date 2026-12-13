@@ -137,6 +137,9 @@ export const zhHans = {
     removedRecent: "已从最近查词中移除",
     removeRecentError: "无法移除最近查词",
     about: "关于 Souzi",
+    tapToOpen: "点击词语即可打开词条",
+    lookupHint: "查询这个词",
+    openLookupAria: "打开“{{term}}”的词条",
   },
 
   entry: {

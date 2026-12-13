@@ -5182,3 +5182,36 @@ html:lang(zh) .en-match-kind {
   height: 1.1rem;
   accent-color: var(--jade);
 }
+
+/* Search results: make the row action unmistakable */
+.result-card {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.result-card:active {
+  transform: scale(0.994);
+  background: var(--surface-2);
+}
+
+.result-arrow {
+  color: var(--jade-2);
+  font-size: 1.1rem;
+  transition: color 0.14s ease, transform 0.14s ease;
+}
+
+.result-card:hover .result-arrow,
+.result-card:focus-visible .result-arrow {
+  color: var(--jade);
+  transform: translateX(0.15rem);
+}
+
+.lookup-result {
+  margin-bottom: 0.75rem;
+}
+
+.tap-hint {
+  margin: 0.25rem 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
