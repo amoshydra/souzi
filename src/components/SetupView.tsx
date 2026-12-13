@@ -700,7 +700,7 @@ export function SetupView({
 
           <button
             type="button"
-            className="button button-secondary button-small"
+            className="button button-secondary button-small setup-open-packs"
             onClick={onOpenDownloads}
           >
             {t("setup.extrasOpenPacks")}
