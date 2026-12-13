@@ -46,6 +46,16 @@
   --type-heading-line: 1.2;
   --type-heading-weight: 650;
   --type-heading-tracking: -0.02em;
+  /* One spacing scale and one line-height scale for the whole surface. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --lh-word: 1.28;
+  --lh-meta: 1.45;
+  --lh-copy: 1.6;
 }
 
 [data-theme="dark"] {
@@ -456,6 +466,10 @@ dialog:focus-visible {
   transform: translateY(-50%);
   color: var(--muted);
   pointer-events: none;
+}
+
+.search-icon {
+  left: 14px;
 }
 
 .search-spinner {
@@ -992,7 +1006,7 @@ dialog:focus-visible {
 }
 
 .button-small {
-  min-height: 2.125rem;
+  min-height: 44px;
   padding: 0 0.75rem;
   font-size: var(--type-label-small-size);
 }
@@ -4805,7 +4819,7 @@ html:lang(zh) .en-match-kind {
 }
 
 .lookup-gloss {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .lookup-gloss-sub {
@@ -4991,9 +5005,12 @@ html:lang(zh) .en-match-kind {
   margin-top: 0.4rem;
 }
 
-.lookup-page .back-button,
+.lookup-page .back-button {
+  min-height: 2.75rem;
+}
+
 .lookup-page .form-chip {
-  min-height: 1.75rem;
+  min-height: 44px;
 }
 
 .lookup-badge {
@@ -5052,7 +5069,7 @@ html:lang(zh) .en-match-kind {
 }
 
 .lookup-gloss {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .lookup-gloss-sub {
@@ -5281,6 +5298,11 @@ body {
   text-align: left;
 }
 
+.toast-close {
+  width: 44px;
+  height: 44px;
+}
+
 /* Controls: no lift, no glow; one hairline outline where a box is needed. */
 .button {
   border-radius: 8px;
@@ -5340,6 +5362,9 @@ body {
 /* Search field: a ruled line of paper, not a floating pill. */
 .search-input {
   height: 3.5rem;
+  /* Fixed insets sized to the icon and clear targets, so large text is not
+     squeezed by padding that scales with it. */
+  padding: 0 46px 0 50px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--surface);
@@ -5354,8 +5379,9 @@ body {
 }
 
 .search-clear {
-  width: 2.75rem;
-  height: 2.75rem;
+  right: 0.25rem;
+  width: 44px;
+  height: 44px;
   border-radius: 6px;
   background: transparent;
 }
@@ -5401,6 +5427,7 @@ body {
 
 .ai-banner {
   align-items: flex-start;
+  flex-wrap: wrap;
   border: 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -5409,8 +5436,13 @@ body {
   padding: 0.875rem 0;
 }
 
+.ai-banner > div {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
 .ai-banner .button {
-  flex: none;
+  flex: 0 0 auto;
 }
 
 .english-note {
@@ -5466,8 +5498,8 @@ body {
 
 .result-card {
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.875rem 0;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
@@ -5478,7 +5510,7 @@ body {
 .result-card:hover,
 .result-card:focus-visible {
   border-color: var(--line);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   box-shadow: none;
   transform: none;
 }
@@ -5493,21 +5525,22 @@ body {
 }
 
 .result-card-main {
-  gap: 0.125rem;
+  gap: var(--space-1);
 }
 
 .result-card-top {
-  gap: 0.5rem;
+  gap: var(--space-2);
+  align-items: baseline;
 }
 
 .en-word {
   font-size: 1.4375rem;
-  line-height: 1.25;
+  line-height: var(--lh-word);
 }
 
 .result-hanzi {
   font-size: 1.4375rem;
-  line-height: 1.3;
+  line-height: var(--lh-word);
 }
 
 .result-pos {
@@ -5521,6 +5554,7 @@ body {
 .pinyin {
   font-size: 0.8125rem;
   font-weight: 500;
+  line-height: var(--lh-meta);
   letter-spacing: 0.01em;
 }
 
@@ -5528,6 +5562,7 @@ body {
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 500;
+  line-height: var(--lh-meta);
 }
 
 /* The gloss reads in full; nothing hides behind an ellipsis. */
@@ -5536,9 +5571,19 @@ body {
   overflow: visible;
   color: var(--ink-soft);
   font-size: var(--type-body-small-size);
-  line-height: 1.5;
+  line-height: var(--lh-copy);
   text-overflow: clip;
   white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A headword is never hyphenated: a dictionary must not invent spelling. */
+.en-word,
+.entry-word,
+.history-en-word,
+.saved-en-word {
+  hyphens: none;
+  -webkit-hyphens: none;
   overflow-wrap: anywhere;
 }
 
@@ -5590,7 +5635,7 @@ body {
 
 /* Home sections. */
 .home-sections {
-  gap: 1.5rem;
+  gap: var(--space-6);
 }
 
 .home-section {
@@ -5621,6 +5666,9 @@ body {
 }
 
 .home-footer .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--muted);
 }
 
@@ -5644,19 +5692,19 @@ body {
 
 .history-item:hover {
   border-color: var(--line);
-  background: transparent;
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   box-shadow: none;
   transform: none;
 }
 
 .history-main {
   position: static;
-  display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.125rem 0.75rem;
+  gap: 0.1rem var(--space-3);
   width: 100%;
-  padding: 0.75rem 0;
+  padding: 0.9rem 0;
   min-height: 3.25rem;
   text-align: left;
 }
@@ -5672,22 +5720,27 @@ body {
 
 .history-hanzi {
   font-size: 1.3125rem;
-  line-height: 1.35;
+  line-height: var(--lh-word);
+  text-wrap: balance;
 }
 
 .history-en-word {
   max-width: none;
   overflow: visible;
   font-size: 1.1875rem;
-  line-height: 1.3;
+  line-height: var(--lh-word);
   text-overflow: clip;
   white-space: normal;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .history-copy {
+  display: flex;
+  flex: 1 1 8.5rem;
+  flex-direction: column;
+  gap: 0.1rem;
   min-width: 0;
-  gap: 0.125rem;
 }
 
 .history-gloss {
@@ -5695,7 +5748,7 @@ body {
   overflow: visible;
   color: var(--muted);
   font-size: var(--type-body-small-size);
-  line-height: 1.45;
+  line-height: var(--lh-copy);
   text-overflow: clip;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -5704,10 +5757,10 @@ body {
 .history-remove {
   position: static;
   align-self: center;
-  width: 2.75rem;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  min-height: 2.75rem;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   margin: 0;
   padding: 0;
   border-radius: 6px;
@@ -5733,7 +5786,7 @@ body {
 
 .saved-item:hover {
   border-color: var(--line);
-  background: transparent;
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   box-shadow: none;
 }
 
@@ -5741,9 +5794,9 @@ body {
   position: static;
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: 0.15rem;
   width: 100%;
-  padding: 0.75rem 0;
+  padding: 0.9rem 0;
   min-height: 3.25rem;
   text-align: left;
 }
@@ -5758,25 +5811,30 @@ body {
 }
 
 .saved-hanzi {
-  font-size: 1.375rem;
-  line-height: 1.35;
+  display: block;
+  font-size: 1.3125rem;
+  line-height: var(--lh-word);
+  text-wrap: balance;
 }
 
 .saved-en-word {
+  display: block;
   font-size: 1.1875rem;
-  line-height: 1.3;
+  line-height: var(--lh-word);
+  text-wrap: balance;
 }
 
 .saved-main .gloss {
   font-size: var(--type-body-small-size);
+  line-height: var(--lh-copy);
 }
 
 .saved-remove {
   align-self: center;
-  width: 2.75rem;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  min-height: 2.75rem;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -5808,7 +5866,7 @@ body {
 
 /* Entry pages: flat sections, a ruled hero, quiet tools. */
 .panel {
-  padding: 1.25rem 0;
+  padding: var(--space-5) 0;
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -5817,8 +5875,8 @@ body {
 }
 
 .entry-hero {
-  margin-bottom: 0.25rem;
-  padding: 0.25rem 0 0.5rem;
+  margin-bottom: 0;
+  padding: 0.5rem 0 0.75rem;
 }
 
 .entry-actions {
@@ -5870,16 +5928,18 @@ body {
   padding: 0 0.25rem;
   border: 0;
   background: transparent;
-  color: var(--jade);
+  color: var(--ink-soft);
   font-size: var(--type-label-small-size);
   font-weight: var(--type-label-weight);
   letter-spacing: var(--type-label-tracking);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--jade) 40%, transparent);
+  text-decoration-color: var(--line-strong);
   text-underline-offset: 0.2rem;
 }
 
-.entry-local-link:hover {
+.entry-local-link:hover,
+.entry-local-link:focus-visible {
+  color: var(--jade);
   text-decoration-color: var(--jade);
 }
 
@@ -5929,11 +5989,11 @@ body {
 }
 
 .example-list {
-  gap: 0.875rem;
+  gap: var(--space-5);
 }
 
 .example-item {
-  padding: 0 0 0 0.875rem;
+  padding: 0 0 0 var(--space-4);
   border: 0;
   border-left: 2px solid var(--line);
   border-radius: 0;
@@ -5942,7 +6002,7 @@ body {
 
 .example-text {
   font-size: 0.9375rem;
-  line-height: 1.55;
+  line-height: var(--lh-copy);
   overflow-wrap: anywhere;
 }
 
@@ -5962,10 +6022,10 @@ body {
 }
 
 .example-translation {
-  margin-top: 0.2rem;
+  margin-top: 0.35rem;
   color: var(--muted);
   font-size: var(--type-body-small-size);
-  line-height: 1.5;
+  line-height: var(--lh-meta);
 }
 
 .example-target {
@@ -6027,14 +6087,14 @@ body {
   min-height: 2.75rem;
   color: var(--jade);
   font-size: var(--type-label-small-size);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--jade) 35%, transparent);
-  text-underline-offset: 0.2rem;
+  text-decoration: none;
 }
 
 .sense-more:hover,
 .sense-more:focus-visible {
+  text-decoration: underline;
   text-decoration-color: var(--jade);
+  text-underline-offset: 0.2rem;
 }
 
 .definition-pos {
@@ -6070,37 +6130,36 @@ body {
 }
 
 .lookup-sense-head {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-3);
   font-size: 1.0625rem;
-  font-weight: 650;
-  line-height: 1.45;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .lookup-pos {
   margin-right: 0.4rem;
   color: var(--muted);
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .lookup-gloss-sub {
-  margin-top: 0.1rem;
+  margin-top: var(--space-1);
   color: var(--muted);
   font-size: var(--type-body-small-size);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .example-list.lookup-examples {
-  margin-top: 0.875rem;
+  margin-top: var(--space-4);
 }
 
 .example-words {
-  min-height: 2.25rem;
+  min-height: 44px;
+  margin-top: var(--space-1);
   color: var(--muted);
   font-size: 0.8125rem;
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 0.2rem;
+  text-decoration: none;
 }
 
 .example-words::before {
@@ -6110,7 +6169,9 @@ body {
 .example-words:hover,
 .example-words:focus-visible {
   color: var(--jade);
+  text-decoration: underline;
   text-decoration-color: var(--jade);
+  text-underline-offset: 0.2rem;
 }
 
 .lookup-more {
@@ -6247,7 +6308,7 @@ body {
 /* Settings: sections on a page, not a stack of cards. */
 .settings-page .settings-card {
   margin: 0;
-  padding: 1.25rem 0;
+  padding: var(--space-5) 0;
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -6256,11 +6317,12 @@ body {
 }
 
 .settings-page .settings-card:first-of-type {
+  padding-top: 0;
   border-top: 0;
 }
 
 .settings-card-head {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .settings-card-head h2 {
@@ -6270,9 +6332,9 @@ body {
 }
 
 .settings-card-head p {
-  margin-top: 0.2rem;
+  margin-top: var(--space-1);
   font-size: var(--type-body-small-size);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .settings-card .button {
@@ -6280,7 +6342,7 @@ body {
 }
 
 .settings-card > .text-action {
-  margin-top: 0.25rem;
+  margin-top: 0;
   padding: 0;
   color: var(--jade);
   font-weight: var(--type-label-weight);
@@ -6296,7 +6358,7 @@ body {
 .settings-hint {
   color: var(--muted);
   font-size: var(--type-label-small-size);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .settings-pending {
@@ -6513,19 +6575,91 @@ body {
 
 @media (max-width: 22.5em) {
   .search-input {
-    padding: 0 3rem 0 2.5rem;
-    font-size: 0.875rem;
-  }
-
-  .search-input::placeholder {
-    font-size: 0.875em;
-  }
-
-  .search-clear {
-    right: 0.375rem;
+    /* Fixed insets keep the icons clear when the text is large. */
+    padding: 0 46px 0 50px;
   }
 
   .search-icon {
-    left: 0.9375rem;
+    left: 12px;
   }
+
+  .search-clear {
+    right: 2px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Colour roles
+   Jade wash marks a surface you can tap. Warm sand marks a section: it is
+   structure, not an action. Static prose stays on plain paper.
+--------------------------------------------------------------------------- */
+:root {
+  --tap: color-mix(in srgb, var(--jade) 6%, var(--surface));
+  --tap-hover: color-mix(in srgb, var(--jade) 12%, var(--surface));
+  --section: color-mix(in srgb, var(--gold) 10%, var(--surface));
+  --section-rule: color-mix(in srgb, var(--gold) 45%, var(--line));
+}
+
+/* Tappable rows: one continuous tinted surface per list. */
+.result-card,
+.history-item,
+.saved-item,
+.pair-button {
+  background: var(--tap);
+}
+
+.result-card:hover,
+.result-card:focus-visible,
+.history-item:hover,
+.saved-item:hover,
+.result-card:active,
+.history-main:active,
+.saved-main:active {
+  background: var(--tap-hover);
+}
+
+.result-chevron {
+  color: color-mix(in srgb, var(--jade) 45%, var(--line));
+}
+
+/* Tappable controls share the same wash. */
+.button-secondary,
+.form-chip,
+.segment {
+  background: var(--tap);
+  border-color: color-mix(in srgb, var(--jade) 28%, var(--line));
+}
+
+.button-secondary:hover,
+.form-chip:hover {
+  background: var(--tap-hover);
+}
+
+.hint-chip {
+  text-decoration-color: color-mix(in srgb, var(--jade) 35%, var(--line));
+}
+
+/* Section headers: a warm band with a sand rule, never the jade of an action. */
+.home-sections .section-head,
+.settings-page .settings-card-head {
+  background: var(--section);
+  border-left: 3px solid var(--section-rule);
+  padding: 0.45rem 0.6rem;
+}
+
+.panel-kicker,
+.result-group-head {
+  display: inline-block;
+  background: var(--section);
+  border-left: 3px solid var(--section-rule);
+  padding: 0.15rem 0.55rem;
+}
+
+/* Dark: the sand band would turn olive, so sections sit on the raised ink
+   surface with only the rule keeping the warm cue. */
+[data-theme="dark"] {
+  --tap: color-mix(in srgb, var(--jade) 9%, var(--surface));
+  --tap-hover: color-mix(in srgb, var(--jade) 16%, var(--surface));
+  --section: var(--surface-2);
+  --section-rule: color-mix(in srgb, var(--gold) 40%, var(--line));
 }
