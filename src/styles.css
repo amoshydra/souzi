@@ -6748,3 +6748,18 @@ body {
     padding-inline: var(--page-gutter);
   }
 }
+
+/* The per-sentence read-out is a real 44px target. Negative margins keep the
+   sentence's line box unchanged while the target overlaps its neighbours. */
+.example-audio {
+  width: 44px;
+  height: 44px;
+  margin: calc((1.05em - 44px) / 2) calc((1.05em - 44px) / 2)
+    calc((1.05em - 44px) / 2) 0.2rem;
+  border-radius: 8px;
+  vertical-align: middle;
+}
+
+.example-audio::after {
+  content: none;
+}
