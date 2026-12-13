@@ -547,14 +547,47 @@ export function SearchPage({
               if (event.key !== "Enter") return;
               const term = event.currentTarget.value.trim();
               if (!term) return;
+              const lower = term.toLocaleLowerCase();
+              const exactEnglish = englishHits.find(
+                (hit) => hit.entry.word.toLocaleLowerCase() === lower,
+              );
+              const exactChinese = chineseHits.find(
+                (hit) => hit.entry.simp === term || hit.entry.trad === term,
+              );
+              const topEnglish = englishHits[0]?.entry.word;
+              const topChinese = chineseHits[0]?.entry;
               if (aiProvider) {
                 event.preventDefault();
-                const firstEnglish = englishHits[0]?.entry.word;
-                const firstChinese = chineseHits[0]?.entry.simp;
-                const target = isHanQuery
-                  ? firstChinese ?? firstEnglish ?? term
-                  : firstEnglish ?? firstChinese ?? term;
+                // Enter looks up the typed text. Open a result only when it is
+                // an exact match, or when the typed text is a prefix of the
+                // top hit (a completion). Otherwise "hit it up" would open
+                // "hit" instead of looking up the phrase.
+                let target = term;
+                if (exactEnglish) {
+                  target = exactEnglish.entry.word;
+                } else if (exactChinese) {
+                  target = exactChinese.entry.simp;
+                } else if (
+                  isHanQuery &&
+                  topChinese &&
+                  (topChinese.simp.startsWith(term) ||
+                    topChinese.trad.startsWith(term))
+                ) {
+                  target = topChinese.simp;
+                } else if (
+                  !isHanQuery &&
+                  topEnglish &&
+                  topEnglish.toLocaleLowerCase().startsWith(lower)
+                ) {
+                  target = topEnglish;
+                }
                 onOpenLookup?.(target);
+              } else if (exactChinese) {
+                event.preventDefault();
+                onOpenEntry(exactChinese.entry.id);
+              } else if (exactEnglish) {
+                event.preventDefault();
+                onOpenEnglish(exactEnglish.entry.id);
               } else if (isHanQuery && chineseHits[0]) {
                 event.preventDefault();
                 onOpenEntry(chineseHits[0].entry.id);
