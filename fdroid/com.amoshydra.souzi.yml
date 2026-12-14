@@ -215,7 +215,19 @@ Builds:
       pnpm build
       pnpm exec cap sync android
 
+  - versionName: 0.3.14
+    versionCode: 100117
+    commit: app-v0.3.14
+    subdir: android
+    gradle:
+      - yes
+    prebuild: |
+      cd ..
+      pnpm install --frozen-lockfile
+      pnpm build
+      pnpm exec cap sync android
+
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^app-v.*$
-CurrentVersion: 0.3.13
-CurrentVersionCode: 100111
+CurrentVersion: 0.3.14
+CurrentVersionCode: 100117
