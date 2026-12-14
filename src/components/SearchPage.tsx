@@ -74,6 +74,53 @@ const HAN = /[\u3400-\u9fff]/;
 const TONE_MARK = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]/i;
 const NUMERIC_PINYIN = /^[a-zü:\s]+[1-5][a-zü:\s1-5]*$/i;
 
+/**
+ * What Enter should open for a typed query, and whether that query is already
+ * answered by a local result. "Completes" is true for an exact headword or
+ * when the typed text is a prefix of the top hit, so a phrase that only
+ * matches glosses is not mistaken for a completion.
+ */
+function typedLookupTarget(
+  term: string,
+  isHan: boolean,
+  englishHits: EnglishHit[],
+  chineseHits: ChineseHit[],
+): { completes: boolean; target: string } {
+  const lower = term.toLocaleLowerCase();
+  const exactEnglish = englishHits.find(
+    (hit) => hit.entry.word.toLocaleLowerCase() === lower,
+  );
+  if (exactEnglish) {
+    return { completes: true, target: exactEnglish.entry.word };
+  }
+
+  const exactChinese = chineseHits.find(
+    (hit) => hit.entry.simp === term || hit.entry.trad === term,
+  );
+  if (exactChinese) {
+    return { completes: true, target: exactChinese.entry.simp };
+  }
+
+  const topEnglish = englishHits[0]?.entry.word;
+  const topChinese = chineseHits[0]?.entry;
+  if (
+    isHan &&
+    topChinese &&
+    (topChinese.simp.startsWith(term) || topChinese.trad.startsWith(term))
+  ) {
+    return { completes: true, target: topChinese.simp };
+  }
+  if (
+    !isHan &&
+    topEnglish &&
+    topEnglish.toLocaleLowerCase().startsWith(lower)
+  ) {
+    return { completes: true, target: topEnglish };
+  }
+
+  return { completes: false, target: term };
+}
+
 export function SearchPage({
   index,
   englishIndex,
@@ -467,12 +514,21 @@ export function SearchPage({
   const chineseMissing = hasQuery && !index && !isLatinQuery;
 
   const showLanguageGroups = englishHits.length > 0 && chineseHits.length > 0;
+  const typedMatch = typedLookupTarget(
+    trimmedQuery,
+    isHanQuery,
+    englishHits,
+    chineseHits,
+  );
   const showLookupRow =
     Boolean(aiProvider) &&
     !searching &&
-    total === 0 &&
     settledQuery === trimmedQuery &&
-    trimmedQuery.length >= 2;
+    trimmedQuery.length >= 2 &&
+    // Zero results, or results that only match words inside the query rather
+    // than completing it. A pinyin query with hits is treated as answered.
+    (total === 0 ||
+      (!typedMatch.completes && !(isPinyinHint && total > 0)));
 
   const englishResults =
     englishHits.length > 0 ? (
@@ -554,33 +610,16 @@ export function SearchPage({
               const exactChinese = chineseHits.find(
                 (hit) => hit.entry.simp === term || hit.entry.trad === term,
               );
-              const topEnglish = englishHits[0]?.entry.word;
-              const topChinese = chineseHits[0]?.entry;
               if (aiProvider) {
                 event.preventDefault();
-                // Enter looks up the typed text. Open a result only when it is
-                // an exact match, or when the typed text is a prefix of the
-                // top hit (a completion). Otherwise "hit it up" would open
-                // "hit" instead of looking up the phrase.
-                let target = term;
-                if (exactEnglish) {
-                  target = exactEnglish.entry.word;
-                } else if (exactChinese) {
-                  target = exactChinese.entry.simp;
-                } else if (
-                  isHanQuery &&
-                  topChinese &&
-                  (topChinese.simp.startsWith(term) ||
-                    topChinese.trad.startsWith(term))
-                ) {
-                  target = topChinese.simp;
-                } else if (
-                  !isHanQuery &&
-                  topEnglish &&
-                  topEnglish.toLocaleLowerCase().startsWith(lower)
-                ) {
-                  target = topEnglish;
-                }
+                // Enter looks up the typed text unless a local result already
+                // completes it. The lookup row uses the same rule.
+                const { target } = typedLookupTarget(
+                  term,
+                  isHanQuery,
+                  englishHits,
+                  chineseHits,
+                );
                 onOpenLookup?.(target);
               } else if (exactChinese) {
                 event.preventDefault();
