@@ -99,3 +99,85 @@ describe("OTA manifest", () => {
     expect(isValidOtaManifest({ ...manifest, schema: 2 })).toBe(false);
   });
 });
+
+import { evaluateOtaManifest, type WebBundleState } from "../lib/web-update";
+
+function state(overrides: Partial<WebBundleState> = {}): WebBundleState {
+  return {
+    activeId: "",
+    activePath: "",
+    previousId: "",
+    pendingId: "",
+    bundledId: "web-old0001",
+    bundledVersion: "0.3.14",
+    bundledSha: "old0001",
+    bundledDbVersion: 9,
+    bundledBuiltAt: "2026-12-10T00:00:00Z",
+    activeBuiltAt: "",
+    bridgeVersion: 1,
+    nativeVersionCode: 100117,
+    failedIds: [],
+    ...overrides,
+  };
+}
+
+describe("OTA decisions", () => {
+  it("accepts a newer compatible bundle", async () => {
+    const { manifest } = await makeSignedManifest();
+    expect(evaluateOtaManifest(manifest, state())).toBe("available");
+  });
+
+  it("rejects a dbVersion mismatch", async () => {
+    const { manifest } = await makeSignedManifest();
+    expect(
+      evaluateOtaManifest({ ...manifest, dbVersion: 10 }, state()),
+    ).toBe("needs-app-update");
+  });
+
+  it("rejects a bundle needing a newer bridge or app", async () => {
+    const { manifest } = await makeSignedManifest();
+    expect(
+      evaluateOtaManifest({ ...manifest, minBridge: 2 }, state()),
+    ).toBe("needs-app-update");
+    expect(
+      evaluateOtaManifest({ ...manifest, minNativeVersionCode: 100118 }, state()),
+    ).toBe("needs-app-update");
+  });
+
+  it("reports older manifests as up to date instead of downgrading", async () => {
+    const { manifest } = await makeSignedManifest();
+    expect(
+      evaluateOtaManifest(manifest, state({ bundledBuiltAt: "2026-12-20T00:00:00Z" })),
+    ).toBe("up-to-date");
+  });
+
+  it("respects failed ids, pending bundles and the active bundle", async () => {
+    const { manifest } = await makeSignedManifest();
+    expect(
+      evaluateOtaManifest(manifest, state({ failedIds: [manifest.bundleId] })),
+    ).toBe("rolled-back");
+    expect(
+      evaluateOtaManifest(
+        manifest,
+        state({ activeId: "web-other", pendingId: "web-other" }),
+      ),
+    ).toBe("ready");
+    expect(
+      evaluateOtaManifest(
+        manifest,
+        state({
+          activeId: manifest.bundleId,
+          bundledId: "web-old0001",
+          activeBuiltAt: manifest.builtAt,
+        }),
+      ),
+    ).toBe("up-to-date");
+  });
+
+  it("rejects reserved bundle ids", async () => {
+    const { manifest } = await makeSignedManifest();
+    for (const bad of [".", "..", ".hidden", "foo.staging", "a/b"]) {
+      expect(isValidOtaManifest({ ...manifest, bundleId: bad })).toBe(false);
+    }
+  });
+});

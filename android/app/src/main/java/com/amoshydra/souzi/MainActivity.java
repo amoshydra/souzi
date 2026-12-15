@@ -8,16 +8,23 @@ import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import androidx.core.content.pm.PackageInfoCompat;
 import com.getcapacitor.BridgeActivity;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
 
     private static final String STATE_PREFS = "souzi_web_bundle";
     private static final String WEBVIEW_PREFS = "CapWebViewSettings";
     private static final String SERVER_PATH_KEY = "serverBasePath";
+    private static final String ASSET_MANIFEST = "public/web-bundle.json";
+    private static final int MAX_FAILED_IDS = 10;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -40,8 +47,9 @@ public class MainActivity extends BridgeActivity {
 
     /**
      * Decide which web bundle Bridge should serve before it reads the persisted
-     * server path. Rolls back a bundle that failed to mark itself healthy on the
-     * previous launch, and drops any bundle left over from an older APK.
+     * server path. Mirrors Capacitor's own "new binary" reset (version code or
+     * name), falls back from an unusable active bundle, and rolls back a bundle
+     * that failed to mark itself healthy on the previous launch.
      */
     private void prepareWebBundle() {
         SharedPreferences state = getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
@@ -49,10 +57,14 @@ public class MainActivity extends BridgeActivity {
         SharedPreferences.Editor editor = state.edit();
 
         long versionCode = currentVersionCode();
-        long lastVersion = state.getLong("lastVersionCode", -1L);
-        if (lastVersion != versionCode) {
+        String versionName = currentVersionName();
+        boolean newBinary =
+            state.getLong("lastVersionCode", -1L) != versionCode ||
+            !versionName.equals(state.getString("lastVersionName", ""));
+        if (newBinary) {
             editor.clear();
             editor.putLong("lastVersionCode", versionCode);
+            editor.putString("lastVersionName", versionName);
             editor.apply();
             webView.edit().remove(SERVER_PATH_KEY).apply();
             return;
@@ -60,35 +72,46 @@ public class MainActivity extends BridgeActivity {
 
         String activeId = state.getString("activeId", "");
         String activePath = state.getString("activePath", "");
+        String previousId = state.getString("previousId", "");
         String previousPath = state.getString("previousPath", "");
         String pendingId = state.getString("pendingId", "");
 
-        if (!activeId.isEmpty() && !hasIndex(activePath)) {
-            editor.remove("activeId").remove("activePath");
+        if (!activeId.isEmpty() && !isUsableBundle(activePath, activeId)) {
+            deleteRecursive(activePath);
+            editor
+                .remove("activeId")
+                .remove("activePath")
+                .remove("pendingId")
+                .putInt("pendingAttempts", 0);
             activeId = "";
             activePath = "";
+            if (!previousId.isEmpty() && isUsableBundle(previousPath, previousId)) {
+                editor.putString("activeId", previousId).putString("activePath", previousPath);
+                activeId = previousId;
+                activePath = previousPath;
+                previousId = "";
+                previousPath = "";
+            }
+            editor.remove("previousId").remove("previousPath");
         }
 
         if (!activeId.isEmpty() && activeId.equals(pendingId)) {
             int attempts = state.getInt("pendingAttempts", 0);
             if (attempts >= 1) {
                 // The bundle never reported a healthy boot. Put it on the
-                // blocklist and fall back to the previous bundle or the APK.
-                Set<String> failed = new HashSet<>();
-                String raw = state.getString("failedIds", "");
-                if (!raw.isEmpty()) failed.addAll(Arrays.asList(raw.split(",")));
-                failed.add(activeId);
-                editor.putString("failedIds", String.join(",", failed));
+                // blocklist, remove it, and fall back to the previous bundle
+                // or the APK baseline.
+                addFailed(editor, activeId);
                 editor.remove("pendingId").remove("pendingAttempts");
-                if (!previousPath.isEmpty() && hasIndex(previousPath)) {
-                    String previousId = state.getString("previousId", "");
+                deleteRecursive(activePath);
+                if (!previousPath.isEmpty() && isUsableBundle(previousPath, previousId)) {
                     editor.putString("activeId", previousId).putString("activePath", previousPath);
-                    editor.remove("previousId").remove("previousPath");
                     activePath = previousPath;
                 } else {
                     editor.remove("activeId").remove("activePath");
                     activePath = "";
                 }
+                editor.remove("previousId").remove("previousPath");
                 editor.apply();
             } else {
                 editor.putInt("pendingAttempts", attempts + 1).apply();
@@ -104,6 +127,18 @@ public class MainActivity extends BridgeActivity {
         webViewEditor.apply();
     }
 
+    private void addFailed(SharedPreferences.Editor editor, String id) {
+        if (id == null || id.isEmpty()) return;
+        SharedPreferences state = getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
+        String raw = state.getString("failedIds", "");
+        List<String> ids = new ArrayList<>();
+        if (!raw.isEmpty()) ids.addAll(Arrays.asList(raw.split(",")));
+        ids.remove(id);
+        ids.add(id);
+        while (ids.size() > MAX_FAILED_IDS) ids.remove(0);
+        editor.putString("failedIds", String.join(",", ids));
+    }
+
     private long currentVersionCode() {
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -113,9 +148,62 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private boolean hasIndex(String path) {
-        if (path == null || path.isEmpty()) return false;
-        return new File(new File(path), "index.html").isFile();
+    private String currentVersionName() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "" : info.versionName;
+        } catch (Exception ex) {
+            return "";
+        }
+    }
+
+    private int bundledDbVersion() {
+        try (InputStream in = getAssets().open(ASSET_MANIFEST)) {
+            JSONObject manifest = new JSONObject(readString(in));
+            return manifest.optInt("dbVersion", -1);
+        } catch (Exception ex) {
+            return -1;
+        }
+    }
+
+    private boolean isUsableBundle(String path, String expectedId) {
+        if (path == null || path.isEmpty() || expectedId == null || expectedId.isEmpty()) {
+            return false;
+        }
+        File dir = new File(path);
+        if (!new File(dir, "index.html").isFile()) return false;
+        File manifestFile = new File(dir, "web-bundle.json");
+        if (!manifestFile.isFile()) return false;
+        try (InputStream in = new FileInputStream(manifestFile)) {
+            JSONObject manifest = new JSONObject(readString(in));
+            if (!expectedId.equals(manifest.optString("bundleId", ""))) return false;
+            if (manifest.optInt("schema", 0) != 1) return false;
+            int minBridge = manifest.optInt("minBridge", -1);
+            if (minBridge < 0 || minBridge > WebBundlePlugin.BRIDGE_VERSION) return false;
+            return manifest.optInt("dbVersion", -1) == bundledDbVersion();
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    private static String readString(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int read;
+        while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+        return out.toString("UTF-8");
+    }
+
+    private static void deleteRecursive(String path) {
+        if (path == null || path.isEmpty()) return;
+        deleteRecursive(new File(path));
+    }
+
+    private static void deleteRecursive(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteRecursive(child);
+        file.delete();
     }
 
     /**

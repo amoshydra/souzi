@@ -16,6 +16,9 @@ function arg(name, fallback) {
 
 const distDir = arg("dist", "dist");
 const outDir = arg("out", "ota-out");
+const PINNED_PUBLIC_KEY_SPKI_B64 =
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDWrtt+k/LNoPw5XUJbkpnXdR4zk07OC1KvIDAknIgrnSJl1rpCUgSPkBWUOvgXYtKNXDFXrvzLXcw/GCHoNXZg==";
+const OTA_KEY_ID = "ota-1";
 const urlBase = (
   process.env.OTA_BUNDLE_URL_BASE ||
   "https://amoshydra.github.io/souzi/android/bundles"
@@ -65,8 +68,36 @@ if (!privateKey) {
 }
 
 const bundleId = process.env.WEB_BUNDLE_ID || bundleInfo.bundleId;
-if (!/^[A-Za-z0-9._-]+$/.test(bundleId)) {
+if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(bundleId)) {
   console.error(`Invalid bundle id: ${bundleId}`);
+  process.exit(1);
+}
+
+const derivedPublicKey = createPublicKey(privateKey);
+const derivedSpki = derivedPublicKey
+  .export({ type: "spki", format: "der" })
+  .toString("base64");
+if (derivedSpki !== PINNED_PUBLIC_KEY_SPKI_B64) {
+  console.error(
+    "OTA_SIGNING_KEY does not match the public key pinned in the app",
+  );
+  process.exit(1);
+}
+
+const minNativeVersionCode = Number(
+  process.env.OTA_MIN_NATIVE_VERSION_CODE || 0,
+);
+if (
+  !Number.isInteger(minNativeVersionCode) ||
+  minNativeVersionCode < 0 ||
+  minNativeVersionCode > 2147483647
+) {
+  console.error("Invalid OTA_MIN_NATIVE_VERSION_CODE");
+  process.exit(1);
+}
+const keyId = process.env.OTA_KEY_ID || OTA_KEY_ID;
+if (keyId !== OTA_KEY_ID) {
+  console.error(`Unsupported OTA_KEY_ID: ${keyId}`);
   process.exit(1);
 }
 
@@ -82,12 +113,12 @@ const manifest = {
   gitSha: bundleInfo.gitSha,
   builtAt: bundleInfo.builtAt,
   minBridge: bundleInfo.minBridge,
-  minNativeVersionCode: Number(process.env.OTA_MIN_NATIVE_VERSION_CODE || 0),
+  minNativeVersionCode,
   dbVersion: bundleInfo.dbVersion,
   url,
   bytes: zipBytes.length,
   sha256,
-  keyId: process.env.OTA_KEY_ID || "ota-1",
+  keyId,
 };
 
 const payload = [
@@ -118,7 +149,11 @@ verifier.update(payload);
 verifier.end();
 const valid = verifier.verify(
   {
-    key: createPublicKey(privateKey),
+    key: createPublicKey(
+      "-----BEGIN PUBLIC KEY-----\n" +
+        PINNED_PUBLIC_KEY_SPKI_B64 +
+        "\n-----END PUBLIC KEY-----",
+    ),
     dsaEncoding: "ieee-p1363",
   },
   Buffer.from(signature, "base64"),

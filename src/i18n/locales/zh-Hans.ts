@@ -320,6 +320,8 @@ export const zhHans = {
     updatesAppNeeded: "此更新需要更新应用版本。",
     updatesRolledBack: "上次更新出现问题已回滚，正在等待修复版本。",
     updatesError: "无法检查更新。",
+    updatesAvailable: "有可用更新。",
+    updatesResetConfirm: "恢复到内置版本并丢弃已下载的更新？",
     updatesAuto: "自动更新界面",
     updatesWifiOnly: "仅在 Wi-Fi 下下载更新",
     updatesReset: "恢复内置版本",

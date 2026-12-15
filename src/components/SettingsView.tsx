@@ -27,6 +27,7 @@ import {
   resetToBundledWeb,
   saveOtaAuto,
   saveOtaWifiOnly,
+  subscribeOtaState,
   type OtaCheckResult,
   type WebBundleState,
 } from "../lib/web-update";
@@ -58,7 +59,18 @@ export function SettingsView({
 
   useEffect(() => {
     if (!otaSupported) return;
-    void getWebBundleState().then(setBundle);
+    let active = true;
+    const refresh = () => {
+      void getWebBundleState().then((next) => {
+        if (active) setBundle(next);
+      });
+    };
+    refresh();
+    const unsubscribe = subscribeOtaState(refresh);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [otaSupported]);
 
   const pendingReady = Boolean(
@@ -66,6 +78,11 @@ export function SettingsView({
       bundle.activeId &&
       bundle.pendingId === bundle.activeId,
   );
+  const runningWebId = bundle
+    ? pendingReady
+      ? bundle.previousId || bundle.bundledId
+      : bundle.activeId || bundle.bundledId
+    : "";
 
   const handleCheckUpdates = async () => {
     setOtaBusy(true);
@@ -92,7 +109,7 @@ export function SettingsView({
         setOtaMessage(t("settings.updatesRolledBack"));
         break;
       case "available":
-        setOtaMessage(t("settings.updatesUpToDate"));
+        setOtaMessage(t("settings.updatesAvailable"));
         break;
       case "error":
         setOtaError(true);
@@ -104,7 +121,8 @@ export function SettingsView({
   const handleRestartUpdate = async () => {
     setOtaBusy(true);
     try {
-      await applyPendingWebUpdate();
+      const reloading = await applyPendingWebUpdate();
+      if (!reloading) setOtaBusy(false);
     } catch {
       setOtaBusy(false);
       setOtaError(true);
@@ -113,6 +131,7 @@ export function SettingsView({
   };
 
   const handleResetBundle = async () => {
+    if (!window.confirm(t("settings.updatesResetConfirm"))) return;
     setOtaBusy(true);
     try {
       await resetToBundledWeb();
@@ -258,7 +277,7 @@ export function SettingsView({
           <p className="settings-hint">
             {t("settings.updatesVersion", {
               version: __APP_VERSION__,
-              web: bundle.activeId || bundle.bundledId,
+              web: runningWebId,
             })}
           </p>
           <label className="settings-toggle">
@@ -285,12 +304,12 @@ export function SettingsView({
               <span>{t("settings.updatesWifiOnly")}</span>
             </label>
           )}
-          {otaMessage && (
+          {(otaMessage || pendingReady) && (
             <p
               className={otaError ? "settings-pending" : "settings-hint"}
               role="status"
             >
-              {otaMessage}
+              {otaMessage ?? t("settings.updatesReady")}
             </p>
           )}
           <div className="ota-actions">
@@ -313,7 +332,7 @@ export function SettingsView({
               </button>
             )}
           </div>
-          {bundle?.activeId && (
+          {bundle.activeId && !pendingReady && (
             <>
               <button
                 type="button"

@@ -33,6 +33,9 @@ export type WebBundleState = {
   bundledId: string;
   bundledVersion: string;
   bundledSha: string;
+  bundledDbVersion: number;
+  bundledBuiltAt: string;
+  activeBuiltAt: string;
   bridgeVersion: number;
   nativeVersionCode: number;
   failedIds: string[];
@@ -81,6 +84,21 @@ const WebBundle = registerPlugin<NativeWebBundlePlugin>("WebBundle");
 const CHECKED_AT_KEY = "souzi-ota-checked-at";
 const AUTO_KEY = "souzi-ota-auto";
 const WIFI_ONLY_KEY = "souzi-ota-wifi-only";
+const FETCH_TIMEOUT_MS = 15000;
+const MAX_BUNDLE_BYTES = 20 * 1024 * 1024;
+const BUNDLE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+const listeners = new Set<() => void>();
+let inFlight: Promise<OtaCheckResult> | null = null;
+
+export function subscribeOtaState(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function notifyOtaState(): void {
+  for (const listener of listeners) listener();
+}
 
 export function loadOtaAuto(): boolean {
   try {
@@ -111,15 +129,6 @@ export function saveOtaWifiOnly(enabled: boolean): void {
     localStorage.setItem(WIFI_ONLY_KEY, enabled ? "1" : "0");
   } catch {
     // Storage unavailable; the next start falls back to the default.
-  }
-}
-
-export async function getOtaNetworkStatus(): Promise<OtaNetworkStatus | null> {
-  if (!isOtaSupported()) return null;
-  try {
-    return await WebBundle.getNetworkStatus();
-  } catch {
-    return null;
   }
 }
 
@@ -163,14 +172,19 @@ function isString(value: unknown): value is string {
 }
 
 function isInt(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= 2147483647
+  );
 }
 
 export function isValidOtaManifest(value: unknown): value is OtaManifest {
   if (!value || typeof value !== "object") return false;
   const m = value as Record<string, unknown>;
   if (m.schema !== OTA_SCHEMA) return false;
-  if (!isString(m.bundleId) || !/^[A-Za-z0-9._-]+$/.test(m.bundleId)) {
+  if (!isString(m.bundleId) || !BUNDLE_ID_PATTERN.test(m.bundleId)) {
     return false;
   }
   if (
@@ -187,7 +201,8 @@ export function isValidOtaManifest(value: unknown): value is OtaManifest {
     !isInt(m.minNativeVersionCode) ||
     !isInt(m.dbVersion) ||
     !isInt(m.bytes) ||
-    m.bytes <= 0
+    m.bytes <= 0 ||
+    m.bytes > MAX_BUNDLE_BYTES
   ) {
     return false;
   }
@@ -236,16 +251,23 @@ export async function fetchOtaManifest(
   publicKeySpkiB64: string = OTA_PUBLIC_KEY_SPKI_B64,
 ): Promise<OtaManifest> {
   const separator = endpoint.includes("?") ? "&" : "?";
-  const response = await fetch(`${endpoint}${separator}t=${Date.now()}`, {
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(`manifest HTTP ${response.status}`);
-  const value: unknown = await response.json();
-  if (!isValidOtaManifest(value)) throw new Error("manifest is malformed");
-  if (!(await verifyOtaManifest(value, publicKeySpkiB64))) {
-    throw new Error("manifest signature is invalid");
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${endpoint}${separator}t=${Date.now()}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`manifest HTTP ${response.status}`);
+    const value: unknown = await response.json();
+    if (!isValidOtaManifest(value)) throw new Error("manifest is malformed");
+    if (!(await verifyOtaManifest(value, publicKeySpkiB64))) {
+      throw new Error("manifest signature is invalid");
+    }
+    return value;
+  } finally {
+    window.clearTimeout(timer);
   }
-  return value;
 }
 
 export async function getWebBundleState(): Promise<WebBundleState | null> {
@@ -264,19 +286,71 @@ export function markWebBundleHealthy(): void {
 
 function isPendingReady(state: WebBundleState): boolean {
   return Boolean(
-    state.pendingId &&
-      state.activeId &&
-      state.pendingId === state.activeId,
+    state.pendingId && state.activeId && state.pendingId === state.activeId,
   );
 }
 
-export async function checkForWebUpdate(options?: {
+function isOlderManifest(manifest: OtaManifest, currentBuiltAt: string): boolean {
+  if (!currentBuiltAt) return false;
+  const incoming = Date.parse(manifest.builtAt);
+  const current = Date.parse(currentBuiltAt);
+  if (Number.isFinite(incoming) && Number.isFinite(current)) {
+    return incoming < current;
+  }
+  return manifest.builtAt < currentBuiltAt;
+}
+
+export type OtaDecision =
+  | "rolled-back"
+  | "ready"
+  | "needs-app-update"
+  | "up-to-date"
+  | "available";
+
+/** Pure compatibility/version decision shared by the updater and its tests. */
+export function evaluateOtaManifest(
+  manifest: OtaManifest,
+  state: WebBundleState,
+): OtaDecision {
+  if (state.failedIds.includes(manifest.bundleId)) return "rolled-back";
+  if (isPendingReady(state)) return "ready";
+  if (
+    manifest.dbVersion !== state.bundledDbVersion ||
+    manifest.minBridge > state.bridgeVersion ||
+    manifest.minBridge > OTA_BRIDGE_VERSION ||
+    manifest.minNativeVersionCode > state.nativeVersionCode
+  ) {
+    return "needs-app-update";
+  }
+  const currentId = state.activeId || state.bundledId;
+  if (manifest.bundleId === currentId) return "up-to-date";
+  const currentBuiltAt = state.activeId
+    ? state.activeBuiltAt
+    : state.bundledBuiltAt;
+  if (isOlderManifest(manifest, currentBuiltAt)) return "up-to-date";
+  return "available";
+}
+
+export function checkForWebUpdate(options?: {
   download?: boolean;
   endpoint?: string;
   publicKeySpkiB64?: string;
   manifest?: OtaManifest;
 }): Promise<OtaCheckResult> {
-  if (!isOtaSupported()) return { status: "unsupported" };
+  if (!isOtaSupported()) return Promise.resolve({ status: "unsupported" });
+  if (inFlight) return inFlight;
+  inFlight = runCheck(options).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function runCheck(options?: {
+  download?: boolean;
+  endpoint?: string;
+  publicKeySpkiB64?: string;
+  manifest?: OtaManifest;
+}): Promise<OtaCheckResult> {
   try {
     const state = await WebBundle.getState();
     if (state.disabled) return { status: "unsupported" };
@@ -284,27 +358,22 @@ export async function checkForWebUpdate(options?: {
       options?.manifest ??
       (await fetchOtaManifest(options?.endpoint, options?.publicKeySpkiB64));
 
-    if (state.failedIds.includes(manifest.bundleId)) {
+    const decision = evaluateOtaManifest(manifest, state);
+    if (decision === "rolled-back") {
       return { status: "rolled-back", manifest, state };
     }
-
-    const currentId = state.activeId || state.bundledId;
-    if (manifest.bundleId === currentId) {
-      return {
-        status: isPendingReady(state) ? "ready" : "up-to-date",
-        manifest,
-        state,
-      };
-    }
-    if (state.pendingId === manifest.bundleId) {
+    if (decision === "ready") {
+      // A staged bundle is waiting for a restart; do not chain another
+      // activation over it, because it is still the rollback target.
+      notifyOtaState();
       return { status: "ready", manifest, state };
     }
-    if (
-      manifest.minBridge > state.bridgeVersion ||
-      manifest.minBridge > OTA_BRIDGE_VERSION ||
-      manifest.minNativeVersionCode > state.nativeVersionCode
-    ) {
+    if (decision === "needs-app-update") {
       return { status: "needs-app-update", manifest, state };
+    }
+    if (decision === "up-to-date") {
+      notifyOtaState();
+      return { status: "up-to-date", manifest, state };
     }
 
     if (options?.download === false) {
@@ -314,24 +383,26 @@ export async function checkForWebUpdate(options?: {
     await WebBundle.stage({ manifest });
     await WebBundle.activate({ bundleId: manifest.bundleId, reload: false });
     const nextState = await WebBundle.getState();
+    notifyOtaState();
     return { status: "ready", manifest, state: nextState };
   } catch (error) {
-    return {
-      status: "error",
-      message: error instanceof Error ? error.message : String(error),
-    };
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn("Web update check failed:", message);
+    return { status: "error", message };
   }
 }
 
-export async function applyPendingWebUpdate(): Promise<void> {
-  if (!isOtaSupported()) return;
+export async function applyPendingWebUpdate(): Promise<boolean> {
+  if (!isOtaSupported()) return false;
   const state = await WebBundle.getState();
-  if (!state.pendingId || state.pendingId !== state.activeId) return;
+  if (!state.pendingId || state.pendingId !== state.activeId) return false;
   await WebBundle.activate({ bundleId: state.pendingId, reload: true });
+  return true;
 }
 
 export async function resetToBundledWeb(): Promise<void> {
   if (!isOtaSupported()) return;
+  notifyOtaState();
   await WebBundle.reset();
 }
 
@@ -351,8 +422,14 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
     if (Number.isFinite(last) && Date.now() - last < OTA_CHECK_INTERVAL_MS) {
       return null;
     }
-    localStorage.setItem(CHECKED_AT_KEY, String(Date.now()));
-    return await checkForWebUpdate({ download: true });
+    const result = await checkForWebUpdate({ download: true });
+    if (result.status !== "error") {
+      // Only successes suppress the next check; transient failures retry on
+      // the following launch instead of waiting out the interval.
+      localStorage.setItem(CHECKED_AT_KEY, String(Date.now()));
+      notifyOtaState();
+    }
+    return result;
   } catch {
     return null;
   }

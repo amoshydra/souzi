@@ -32,9 +32,12 @@ import java.security.MessageDigest;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.json.JSONArray;
@@ -56,11 +59,15 @@ public class WebBundlePlugin extends Plugin {
     private static final String ALLOWED_HOST = "amoshydra.github.io";
     private static final long MAX_DOWNLOAD_BYTES = 20L * 1024 * 1024;
     private static final long MAX_UNZIPPED_BYTES = 60L * 1024 * 1024;
-    private static final int BRIDGE_VERSION = 1;
+    public static final int BRIDGE_VERSION = 1;
     private static final String OTA_KEY_ID = "ota-1";
+    private static final String BUNDLE_ID_PATTERN = "[A-Za-z0-9][A-Za-z0-9_-]*";
     private static final String OTA_PUBLIC_KEY_SPKI_B64 =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDWrtt+k/LNoPw5XUJbkpnXdR4zk07OC1KvIDAknIgrnSJl1rpCUgSPkBWUOvgXYtKNXDFXrvzLXcw/GCHoNXZg==";
     private static final String BUNDLE_ENDPOINT = "https://amoshydra.github.io/souzi/android/latest.json";
+    private static final int MAX_FAILED_IDS = 10;
+
+    private final Object bundleLock = new Object();
 
     private SharedPreferences state() {
         return getContext().getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
@@ -71,7 +78,7 @@ public class WebBundlePlugin extends Plugin {
     }
 
     private File bundlesDir() {
-        File dir = new File(getContext().getFilesDir(), BUNDLE_DIR);
+        File dir = new File(getContext().getNoBackupFilesDir(), BUNDLE_DIR);
         if (!dir.exists()) dir.mkdirs();
         return dir;
     }
@@ -85,14 +92,46 @@ public class WebBundlePlugin extends Plugin {
         }
     }
 
-    private String bundledVersion() {
+    private JSONObject bundledManifest() {
         try (InputStream in = getContext().getAssets().open(MANIFEST_ASSET)) {
-            String text = readString(in);
-            JSONObject json = new JSONObject(text);
-            return json.optString("bundleId", "builtin");
+            return new JSONObject(readString(in));
         } catch (Exception ex) {
-            return "builtin";
+            return new JSONObject();
         }
+    }
+
+    private String bundledId() {
+        return bundledManifest().optString("bundleId", "builtin");
+    }
+
+    private int bundledDbVersion() {
+        return bundledManifest().optInt("dbVersion", -1);
+    }
+
+    private String bundledBuiltAt() {
+        return bundledManifest().optString("builtAt", "");
+    }
+
+    private JSONObject readBundleManifest(File dir) {
+        File file = new File(dir, "web-bundle.json");
+        if (!file.isFile()) return null;
+        try (InputStream in = new FileInputStream(file)) {
+            return new JSONObject(readString(in));
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private boolean isUsableBundle(File dir, String expectedId) {
+        if (dir == null || expectedId == null || expectedId.isEmpty()) return false;
+        if (!new File(dir, "index.html").isFile()) return false;
+        JSONObject manifest = readBundleManifest(dir);
+        if (manifest == null) return false;
+        if (!expectedId.equals(manifest.optString("bundleId", ""))) return false;
+        if (manifest.optInt("schema", 0) != 1) return false;
+        int minBridge = manifest.optInt("minBridge", -1);
+        if (minBridge < 0 || minBridge > BRIDGE_VERSION) return false;
+        return manifest.optInt("dbVersion", -1) == bundledDbVersion();
     }
 
     private String readString(InputStream in) throws IOException {
@@ -101,12 +140,6 @@ public class WebBundlePlugin extends Plugin {
         int read;
         while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
         return out.toString(StandardCharsets.UTF_8.name());
-    }
-
-    private boolean hasIndex(String path) {
-        if (path == null || path.isEmpty()) return false;
-        File dir = new File(path);
-        return new File(dir, "index.html").isFile();
     }
 
     private void setPersistedServerPath(String path) {
@@ -119,20 +152,38 @@ public class WebBundlePlugin extends Plugin {
         editor.apply();
     }
 
+    private File bundleDir(String bundleId) {
+        return new File(bundlesDir(), bundleId);
+    }
+
+    private boolean isInsideBundlesDir(File file) throws IOException {
+        File parent = file.getCanonicalFile().getParentFile();
+        return parent != null && parent.equals(bundlesDir().getCanonicalFile());
+    }
+
     @PluginMethod
     public void getState(PluginCall call) {
         SharedPreferences prefs = state();
+        String activeId = prefs.getString("activeId", "");
+        String activePath = prefs.getString("activePath", "");
+        JSONObject bundled = bundledManifest();
+        JSONObject activeManifest = activeId.isEmpty() ? null : readBundleManifest(new File(activePath));
         JSObject result = new JSObject();
-        result.put("activeId", prefs.getString("activeId", ""));
-        result.put("activePath", prefs.getString("activePath", ""));
+        result.put("activeId", activeId);
+        result.put("activePath", activePath);
         result.put("previousId", prefs.getString("previousId", ""));
         result.put("pendingId", prefs.getString("pendingId", ""));
-        result.put("bundledId", bundledVersion());
+        result.put("bundledId", bundled.optString("bundleId", "builtin"));
+        result.put("bundledVersion", bundled.optString("version", ""));
+        result.put("bundledSha", bundled.optString("gitSha", ""));
+        result.put("bundledDbVersion", bundled.optInt("dbVersion", -1));
+        result.put("bundledBuiltAt", bundled.optString("builtAt", ""));
+        result.put(
+            "activeBuiltAt",
+            activeManifest == null ? "" : activeManifest.optString("builtAt", "")
+        );
         result.put("bridgeVersion", BRIDGE_VERSION);
         result.put("nativeVersionCode", versionCode());
-        JSONObject manifest = readBundledManifest();
-        result.put("bundledVersion", manifest.optString("version", ""));
-        result.put("bundledSha", manifest.optString("gitSha", ""));
         JSONArray failed = new JSArray();
         for (String id : failedIds()) failed.put(id);
         result.put("failedIds", failed);
@@ -141,16 +192,8 @@ public class WebBundlePlugin extends Plugin {
         call.resolve(result);
     }
 
-    private JSONObject readBundledManifest() {
-        try (InputStream in = getContext().getAssets().open(MANIFEST_ASSET)) {
-            return new JSONObject(readString(in));
-        } catch (Exception ex) {
-            return new JSONObject();
-        }
-    }
-
-    private Set<String> failedIds() {
-        Set<String> ids = new HashSet<>();
+    private List<String> failedIds() {
+        List<String> ids = new ArrayList<>();
         String raw = state().getString("failedIds", "");
         if (!raw.isEmpty()) ids.addAll(Arrays.asList(raw.split(",")));
         return ids;
@@ -158,8 +201,10 @@ public class WebBundlePlugin extends Plugin {
 
     private void addFailed(String id) {
         if (id == null || id.isEmpty()) return;
-        Set<String> ids = failedIds();
+        List<String> ids = failedIds();
+        ids.remove(id);
         ids.add(id);
+        while (ids.size() > MAX_FAILED_IDS) ids.remove(0);
         state().edit().putString("failedIds", String.join(",", ids)).apply();
     }
 
@@ -174,28 +219,84 @@ public class WebBundlePlugin extends Plugin {
             call.reject("Missing bundle manifest", "INVALID_ARGS");
             return;
         }
-        String url = manifest.optString("url", "");
         String bundleId = manifest.optString("bundleId", "");
+        String url = manifest.optString("url", "");
         String expectedSha = manifest.optString("sha256", "");
         int expectedBytes = manifest.optInt("bytes", 0);
-        if (url.isEmpty() || bundleId.isEmpty() || expectedSha.isEmpty() || expectedBytes <= 0) {
-            call.reject("Missing bundle fields", "INVALID_ARGS");
+        int schema = manifest.optInt("schema", 0);
+        int minBridge = manifest.optInt("minBridge", -1);
+        int minNative = manifest.optInt("minNativeVersionCode", -1);
+        int dbVersion = manifest.optInt("dbVersion", -1);
+        if (
+            bundleId.isEmpty() ||
+            !bundleId.matches(BUNDLE_ID_PATTERN) ||
+            url.isEmpty() ||
+            expectedSha.isEmpty() ||
+            expectedBytes <= 0 ||
+            expectedBytes > MAX_DOWNLOAD_BYTES
+        ) {
+            call.reject("Invalid bundle fields", "INVALID_ARGS");
             return;
         }
-        if (!bundleId.matches("[A-Za-z0-9._-]+") || expectedBytes > MAX_DOWNLOAD_BYTES) {
-            call.reject("Invalid bundle id or size", "INVALID_ARGS");
+        if (schema != 1) {
+            call.reject("Unsupported bundle schema", "INCOMPATIBLE");
+            return;
+        }
+        if (minBridge < 0 || minBridge > BRIDGE_VERSION) {
+            call.reject("Bundle needs a newer app bridge", "NEEDS_APP_UPDATE");
+            return;
+        }
+        if (minNative < 0 || minNative > versionCode()) {
+            call.reject("Bundle needs a newer app version", "NEEDS_APP_UPDATE");
+            return;
+        }
+        if (dbVersion != bundledDbVersion()) {
+            call.reject("Bundle data schema does not match the app", "INCOMPATIBLE");
+            return;
+        }
+        if (!isValidSha256(expectedSha)) {
+            call.reject("Invalid checksum", "INVALID_ARGS");
             return;
         }
         if (!OTA_KEY_ID.equals(manifest.optString("keyId", "")) || !verifyManifestSignature(manifest)) {
             call.reject("Manifest signature is invalid", "INVALID_SIGNATURE");
             return;
         }
+        if (failedIds().contains(bundleId)) {
+            call.reject("Bundle was rolled back earlier", "ROLLED_BACK");
+            return;
+        }
+        URL remote;
+        try {
+            remote = new URL(url);
+        } catch (Exception ex) {
+            call.reject("Invalid bundle URL", "INVALID_ARGS");
+            return;
+        }
+        if (!isAllowedRemote(remote)) {
+            call.reject("Bundle host is not allowed", "INVALID_HOST");
+            return;
+        }
+        final int bytes = expectedBytes;
         // Keep the download off Capacitor's shared plugin thread so streaming
         // and speech calls are not blocked while a bundle downloads.
         new Thread(
-            () -> stageBundle(call, url, bundleId, expectedSha, expectedBytes),
+            () -> stageBundle(call, remote, bundleId, expectedSha, bytes),
             "souzi-web-bundle-stage"
         ).start();
+    }
+
+    private static boolean isValidSha256(String value) {
+        if (value.length() != 64) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean hex =
+                (c >= '0' && c <= '9') ||
+                (c >= 'a' && c <= 'f') ||
+                (c >= 'A' && c <= 'F');
+            if (!hex) return false;
+        }
+        return true;
     }
 
     private boolean verifyManifestSignature(JSObject manifest) {
@@ -308,72 +409,70 @@ public class WebBundlePlugin extends Plugin {
         call.resolve(result);
     }
 
-    private void stageBundle(PluginCall call, String url, String bundleId, String expectedSha, int expectedBytes) {
-        File staging = null;
-        File zip = null;
-        try {
-            URL remote = new URL(url);
-            if (!isAllowedRemote(remote)) {
-                call.reject("Bundle host is not allowed", "INVALID_HOST");
-                return;
-            }
-            if (failedIds().contains(bundleId)) {
-                call.reject("Bundle was rolled back earlier", "ROLLED_BACK");
-                return;
-            }
+    private void stageBundle(PluginCall call, URL remote, String bundleId, String expectedSha, int expectedBytes) {
+        synchronized (bundleLock) {
+            File staging = null;
+            File zip = null;
+            try {
+                File cacheDir = getContext().getCacheDir();
+                zip = File.createTempFile("web-bundle-", ".zip", cacheDir);
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                long downloaded = downloadTo(remote, zip, digest, expectedBytes);
+                if (downloaded != expectedBytes) {
+                    call.reject("Bundle size mismatch", "SIZE_MISMATCH");
+                    return;
+                }
+                String actualSha = hex(digest.digest());
+                if (!actualSha.equalsIgnoreCase(expectedSha)) {
+                    call.reject("Bundle checksum mismatch", "SHA_MISMATCH");
+                    return;
+                }
 
-            File cacheDir = getContext().getCacheDir();
-            zip = File.createTempFile("web-bundle-", ".zip", cacheDir);
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long downloaded = downloadTo(remote, zip, digest, expectedBytes);
-            if (downloaded != expectedBytes) {
-                call.reject("Bundle size mismatch", "SIZE_MISMATCH");
-                return;
-            }
-            String actualSha = hex(digest.digest());
-            if (!actualSha.equalsIgnoreCase(expectedSha)) {
-                call.reject("Bundle checksum mismatch", "SHA_MISMATCH");
-                return;
-            }
+                File target = bundleDir(bundleId);
+                if (!isInsideBundlesDir(target)) {
+                    call.reject("Invalid bundle destination", "INVALID_ARGS");
+                    return;
+                }
+                staging = new File(bundlesDir(), bundleId + "." + UUID.randomUUID() + ".staging");
+                staging.mkdirs();
+                unzip(zip, staging);
+                copyDataIntoBundle(staging);
+                if (!new File(staging, "index.html").isFile()) {
+                    call.reject("Bundle has no index.html", "INVALID_BUNDLE");
+                    return;
+                }
+                JSONObject stagedManifest = readBundleManifest(staging);
+                if (
+                    stagedManifest == null ||
+                    !bundleId.equals(stagedManifest.optString("bundleId", "")) ||
+                    stagedManifest.optInt("schema", 0) != 1 ||
+                    stagedManifest.optInt("minBridge", -1) > BRIDGE_VERSION ||
+                    stagedManifest.optInt("minBridge", -1) < 0 ||
+                    stagedManifest.optInt("dbVersion", -1) != bundledDbVersion()
+                ) {
+                    call.reject("Bundle manifest is incompatible", "INCOMPATIBLE");
+                    return;
+                }
+                deleteRecursive(target);
+                if (!staging.renameTo(target)) {
+                    call.reject("Could not move bundle into place", "INSTALL_FAILED");
+                    return;
+                }
+                staging = null;
 
-            File target = new File(bundlesDir(), bundleId);
-            staging = new File(bundlesDir(), bundleId + ".staging");
-            deleteRecursive(staging);
-            staging.mkdirs();
-            unzip(zip, staging);
-            copyDataIntoBundle(staging);
-            if (!new File(staging, "index.html").isFile()) {
-                call.reject("Bundle has no index.html", "INVALID_BUNDLE");
-                return;
+                JSObject result = new JSObject();
+                result.put("bundleId", bundleId);
+                result.put("path", target.getAbsolutePath());
+                result.put("bytes", downloaded);
+                result.put("sha256", actualSha);
+                call.resolve(result);
+            } catch (Exception ex) {
+                call.reject("Could not download bundle: " + ex.getMessage(), "DOWNLOAD_FAILED");
+            } finally {
+                if (staging != null) deleteRecursive(staging);
+                if (zip != null) zip.delete();
             }
-            deleteRecursive(target);
-            if (!staging.renameTo(target)) {
-                call.reject("Could not move bundle into place", "INSTALL_FAILED");
-                return;
-            }
-            staging = null;
-
-            JSObject result = new JSObject();
-            result.put("bundleId", bundleId);
-            result.put("path", target.getAbsolutePath());
-            result.put("bytes", downloaded);
-            result.put("sha256", actualSha);
-            call.resolve(result);
-        } catch (Exception ex) {
-            call.reject("Could not download bundle: " + ex.getMessage(), "DOWNLOAD_FAILED");
-        } finally {
-            if (staging != null) deleteRecursive(staging);
-            if (zip != null) zip.delete();
         }
-    }
-
-    private boolean isAllowedRemote(URL remote) {
-        if (!"https".equals(remote.getProtocol())) return false;
-        String host = remote.getHost();
-        if (ALLOWED_HOST.equals(host)) return true;
-        boolean debuggable =
-            (getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        return debuggable && ("localhost".equals(host) || "127.0.0.1".equals(host) || "10.0.2.2".equals(host));
     }
 
     private void copyDataIntoBundle(File staging) throws IOException {
@@ -468,6 +567,15 @@ public class WebBundlePlugin extends Plugin {
         return total;
     }
 
+    private boolean isAllowedRemote(URL remote) {
+        if (!"https".equals(remote.getProtocol())) return false;
+        String host = remote.getHost();
+        if (ALLOWED_HOST.equals(host)) return true;
+        boolean debuggable =
+            (getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        return debuggable && ("localhost".equals(host) || "127.0.0.1".equals(host) || "10.0.2.2".equals(host));
+    }
+
     private void unzip(File zip, File dest) throws IOException {
         long total = 0;
         try (ZipInputStream zin = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
@@ -523,48 +631,76 @@ public class WebBundlePlugin extends Plugin {
         }
         String bundleId = call.getString("bundleId", "");
         boolean reload = call.getBoolean("reload", false);
-        if (!bundleId.matches("[A-Za-z0-9._-]+")) {
+        if (!bundleId.matches(BUNDLE_ID_PATTERN)) {
             call.reject("Invalid bundle id", "INVALID_ARGS");
             return;
         }
-        File dir = new File(bundlesDir(), bundleId);
-        if (!new File(dir, "index.html").isFile()) {
-            call.reject("Bundle is not installed", "NOT_STAGED");
-            return;
-        }
-        SharedPreferences prefs = state();
-        String currentPath = prefs.getString("activePath", "");
-        String currentId = prefs.getString("activeId", "");
-        SharedPreferences.Editor editor = prefs.edit();
-        if (!currentPath.isEmpty() && !currentPath.equals(dir.getAbsolutePath())) {
-            editor.putString("previousId", currentId);
-            editor.putString("previousPath", currentPath);
-        }
-        editor.putString("activeId", bundleId);
-        editor.putString("activePath", dir.getAbsolutePath());
-        editor.putString("pendingId", bundleId);
-        editor.putInt("pendingAttempts", 0);
-        editor.apply();
-        setPersistedServerPath(dir.getAbsolutePath());
+        synchronized (bundleLock) {
+            if (failedIds().contains(bundleId)) {
+                call.reject("Bundle was rolled back earlier", "ROLLED_BACK");
+                return;
+            }
+            File dir = bundleDir(bundleId);
+            try {
+                if (!isInsideBundlesDir(dir)) {
+                    call.reject("Invalid bundle destination", "INVALID_ARGS");
+                    return;
+                }
+            } catch (IOException ex) {
+                call.reject("Invalid bundle destination", "INVALID_ARGS");
+                return;
+            }
+            if (!isUsableBundle(dir, bundleId)) {
+                call.reject("Bundle is not installed or incompatible", "NOT_STAGED");
+                return;
+            }
+            SharedPreferences prefs = state();
+            String currentPath = prefs.getString("activePath", "");
+            String currentId = prefs.getString("activeId", "");
+            String pendingId = prefs.getString("pendingId", "");
+            boolean currentPending = !pendingId.isEmpty() && pendingId.equals(currentId);
+            if (currentPending && !bundleId.equals(currentId)) {
+                call.reject("Another update is waiting for a restart", "PENDING_UPDATE");
+                return;
+            }
+            SharedPreferences.Editor editor = prefs.edit();
+            if (
+                !currentPath.isEmpty() &&
+                !currentPath.equals(dir.getAbsolutePath()) &&
+                !currentPending &&
+                isUsableBundle(new File(currentPath), currentId)
+            ) {
+                editor.putString("previousId", currentId);
+                editor.putString("previousPath", currentPath);
+            }
+            editor.putString("activeId", bundleId);
+            editor.putString("activePath", dir.getAbsolutePath());
+            editor.putString("pendingId", bundleId);
+            editor.putInt("pendingAttempts", 0);
+            editor.apply();
+            setPersistedServerPath(dir.getAbsolutePath());
 
-        if (reload) {
-            getBridge().setServerBasePath(dir.getAbsolutePath());
+            if (reload) {
+                getBridge().setServerBasePath(dir.getAbsolutePath());
+            }
+            JSObject result = new JSObject();
+            result.put("bundleId", bundleId);
+            result.put("reload", reload);
+            call.resolve(result);
         }
-        JSObject result = new JSObject();
-        result.put("bundleId", bundleId);
-        result.put("reload", reload);
-        call.resolve(result);
     }
 
     @PluginMethod
     public void markHealthy(PluginCall call) {
-        SharedPreferences prefs = state();
-        String activeId = prefs.getString("activeId", "");
-        String pendingId = prefs.getString("pendingId", "");
-        if (!activeId.isEmpty() && activeId.equals(pendingId)) {
-            prefs.edit().remove("pendingId").putInt("pendingAttempts", 0).apply();
-            setPersistedServerPath(prefs.getString("activePath", ""));
-            pruneBundles(prefs.getString("activeId", ""), prefs.getString("previousId", ""));
+        synchronized (bundleLock) {
+            SharedPreferences prefs = state();
+            String activeId = prefs.getString("activeId", "");
+            String pendingId = prefs.getString("pendingId", "");
+            if (!activeId.isEmpty() && activeId.equals(pendingId)) {
+                prefs.edit().remove("pendingId").putInt("pendingAttempts", 0).apply();
+                setPersistedServerPath(prefs.getString("activePath", ""));
+                pruneBundles(prefs.getString("activeId", ""), prefs.getString("previousId", ""));
+            }
         }
         call.resolve();
     }
@@ -587,24 +723,33 @@ public class WebBundlePlugin extends Plugin {
 
     @PluginMethod
     public void reset(PluginCall call) {
-        SharedPreferences.Editor editor = state().edit();
-        editor.remove("activeId");
-        editor.remove("activePath");
-        editor.remove("previousId");
-        editor.remove("previousPath");
-        editor.remove("pendingId");
-        editor.putInt("pendingAttempts", 0);
-        editor.apply();
-        setPersistedServerPath(null);
-        pruneBundles("", "");
-        getBridge().setServerAssetPath("public");
+        if (isFdroidInstall()) {
+            call.reject("Updates are handled by F-Droid", "DISABLED");
+            return;
+        }
+        synchronized (bundleLock) {
+            SharedPreferences prefs = state();
+            String activeId = prefs.getString("activeId", "");
+            addFailed(activeId);
+            SharedPreferences.Editor editor = prefs.edit();
+            editor.remove("activeId");
+            editor.remove("activePath");
+            editor.remove("previousId");
+            editor.remove("previousPath");
+            editor.remove("pendingId");
+            editor.putInt("pendingAttempts", 0);
+            editor.apply();
+            setPersistedServerPath(null);
+            pruneBundles("", "");
+        }
         call.resolve();
+        getBridge().setServerAssetPath("public");
     }
 
     @PluginMethod
     public void clearFailed(PluginCall call) {
         String id = call.getString("bundleId", "");
-        Set<String> ids = failedIds();
+        Set<String> ids = new HashSet<>(failedIds());
         ids.remove(id);
         state().edit().putString("failedIds", String.join(",", ids)).apply();
         call.resolve();

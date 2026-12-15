@@ -50,14 +50,16 @@ jobs:
           retention-days: 30
 
       - name: Build Android web bundle
+        if: github.ref == 'refs/heads/main'
         run: |
-          WEB_BUNDLE_ID="web-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" \
+          WEB_BUNDLE_ID="web-${GITHUB_SHA::7}" \
           WEB_GIT_SHA="${GITHUB_SHA}" \
-          WEB_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          WEB_BUILT_AT="$(git show -s --format=%cI HEAD)" \
           VITE_OUT_DIR=dist-android pnpm build
 
       - name: Sign and package web update
         id: ota
+        if: github.ref == 'refs/heads/main'
         env:
           OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
         run: |
@@ -70,7 +72,7 @@ jobs:
           echo "published=true" >> "$GITHUB_OUTPUT"
 
       - name: Upload web update bundle
-        if: steps.ota.outputs.published == 'true'
+        if: github.ref == 'refs/heads/main' && steps.ota.outputs.published == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ota-bundle
@@ -78,6 +80,7 @@ jobs:
           retention-days: 30
 
   deploy-pages:
+    if: github.ref == 'refs/heads/main'
     needs: build-web
     runs-on: ubuntu-latest
     steps:
@@ -149,7 +152,7 @@ jobs:
 
   build-apk:
     if: startsWith(github.ref, 'refs/tags/app-v')
-    needs: deploy-pages
+    needs: build-web
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -187,9 +190,9 @@ jobs:
 
       - name: Build web assets (root base for Capacitor)
         run: |
-          WEB_BUNDLE_ID="web-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" \
+          WEB_BUNDLE_ID="web-${GITHUB_SHA::7}" \
           WEB_GIT_SHA="${GITHUB_SHA}" \
-          WEB_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          WEB_BUILT_AT="$(git show -s --format=%cI HEAD)" \
           pnpm build
 
       - name: Sync Capacitor

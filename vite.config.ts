@@ -26,6 +26,18 @@ function gitShortSha(): string {
   }
 }
 
+function gitCommitTime(): string {
+  try {
+    return execFileSync("git", ["show", "-s", "--format=%cI", "HEAD"], {
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .toString()
+      .trim();
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
 export default defineConfig({
   base,
   define: {
@@ -41,7 +53,7 @@ export default defineConfig({
           bundleId: process.env.WEB_BUNDLE_ID || `dev-${sha}`,
           version: pkg.version,
           gitSha: sha,
-          builtAt: process.env.WEB_BUILT_AT || new Date().toISOString(),
+          builtAt: process.env.WEB_BUILT_AT || gitCommitTime(),
           minBridge: OTA_BRIDGE_VERSION,
           dbVersion: DB_VERSION,
         };

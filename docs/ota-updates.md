@@ -5,11 +5,17 @@ APK. Native code (plugins, permissions, Java) still needs a normal APK release.
 
 ## How it works
 
+- Only pushes to `main` publish OTA bundles and deploy Pages. Tag runs only
+  build the APK; `workflow_dispatch` on another ref does not touch Pages.
 - Push to `main` builds two things:
   - the GitHub Pages site (`VITE_BASE_PATH=/souzi/`)
   - an Android web bundle (`VITE_BASE_PATH=/`) packed as a zip
 - `scripts/publish-web-bundle.mjs` zips `dist`, hashes it, builds
-  `latest.json` and signs it with ECDSA P-256.
+  `latest.json` and signs it with ECDSA P-256. It refuses to publish unless
+  the signing key matches the public key pinned in the app.
+- Bundle ids are `web-<short sha>`; `builtAt` is the commit timestamp, so a tag
+  APK built later still matches its manifest and older commits cannot look
+  newer.
 - `deploy-pages` publishes:
 
   ```
@@ -31,12 +37,29 @@ when a new APK is installed.
 
 - `WebBundlePlugin.java`: `getState`, `stage`, `activate`, `markHealthy`,
   `reset`, `clearFailed`, `getNetworkStatus`.
-- `stage` verifies the ECDSA P-256 manifest signature in Java before
-  downloading, so the native side does not rely on the web bundle's check.
+- `stage` verifies the ECDSA P-256 manifest signature in Java and enforces
+  schema, bridge/app compatibility, `dbVersion`, bundle-id format and the
+  failed-id blocklist; `activate` re-validates the staged bundle manifest.
+  The web layer repeats the checks for clear UI status and downgrade guard.
 - The zip excludes `data/` (the 2.9 MB core dictionary). On install the plugin
   copies `data/` from the active bundle or the APK assets into the staged
   bundle, which keeps an update around 705 KB instead of 3.6 MB. Core data
   changes therefore still need an APK release.
+- `dbVersion` must equal the APK baseline's `DB_VERSION`. OTA bundles cannot
+  raise the IndexedDB schema, so rolling back or resetting can never hit
+  `VersionError`. Schema changes ship with a new APK.
+- State and staging are serialized under one lock, staging directories are
+  unique, and a second bundle cannot be activated while one is waiting for a
+  healthy boot. Only a healthy active bundle becomes the previous rollback
+  target.
+- Bundles live in `noBackupFilesDir`; `MainActivity` validates the active and
+  previous bundle manifests before serving them and resets when either
+  `versionCode` or `versionName` changes (matching Capacitor's own reset).
+- Reset blocklists the discarded bundle id, so the same build is not
+  immediately reinstalled; a newer manifest id resumes updates.
+- The download/unzip is skipped from the auto-check throttle only; failed
+  auto-checks retry on the next launch. Manifest fetches time out after 15 s.
+- Fixed: unpublishable configuration now fails at build time.
 - `MainActivity.prepareWebBundle()` runs before Capacitor loads the WebView:
   it resets state after an APK update, and rolls back a staged bundle that
   failed to call `markHealthy` on the previous launch (two failed boots move
