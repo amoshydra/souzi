@@ -62,8 +62,8 @@ when a new APK is installed.
 - Fixed: unpublishable configuration now fails at build time.
 - `MainActivity.prepareWebBundle()` runs before Capacitor loads the WebView:
   it resets state after an APK update, and rolls back a staged bundle that
-  failed to call `markHealthy` on the previous launch (two failed boots move
-  it to `failedIds`, which the JS check respects).
+  failed to call `markHealthy` on its first boot (the next launch reverts and
+  moves it to `failedIds`, which the JS check respects).
 - Bundles keep one previous copy for rollback; older copies are pruned after a
   healthy boot.
 
