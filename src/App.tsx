@@ -412,7 +412,10 @@ export default function App() {
 
     void init().catch((error) => {
       console.error("App initialization failed", error);
-      if (active) setReady(true);
+      if (active) {
+        setSetupMode(true);
+        setReady(true);
+      }
     });
     return () => {
       active = false;
@@ -420,9 +423,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // The shell rendered, so the bundle is healthy even if later dictionary
-    // initialization is slow or fails. Native uses this to stop rollback.
-    markWebBundleHealthy();
+    // Consider the bundle healthy only after the shell has stayed mounted for
+    // a short error-free window. A broken lazy chunk or runtime exception
+    // before then leaves the pending bundle eligible for rollback.
+    let hadError = false;
+    const fail = () => {
+      hadError = true;
+    };
+    window.addEventListener("error", fail);
+    window.addEventListener("unhandledrejection", fail);
+    const timer = window.setTimeout(() => {
+      if (!hadError) markWebBundleHealthy();
+    }, 2000);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("error", fail);
+      window.removeEventListener("unhandledrejection", fail);
+    };
   }, []);
 
   useEffect(() => {

@@ -15,6 +15,7 @@ export type OtaManifest = {
   version: string;
   gitSha: string;
   builtAt: string;
+  buildNumber: number;
   minBridge: number;
   minNativeVersionCode: number;
   dbVersion: number;
@@ -35,7 +36,9 @@ export type WebBundleState = {
   bundledSha: string;
   bundledDbVersion: number;
   bundledBuiltAt: string;
+  bundledBuildNumber: number;
   activeBuiltAt: string;
+  activeBuildNumber: number;
   bridgeVersion: number;
   nativeVersionCode: number;
   failedIds: string[];
@@ -150,6 +153,7 @@ export function manifestSigningPayload(
     manifest.version,
     manifest.gitSha,
     manifest.builtAt,
+    manifest.buildNumber,
     manifest.minBridge,
     manifest.minNativeVersionCode,
     manifest.dbVersion,
@@ -197,6 +201,8 @@ export function isValidOtaManifest(value: unknown): value is OtaManifest {
     return false;
   }
   if (
+    !isInt(m.buildNumber) ||
+    m.buildNumber < 1 ||
     !isInt(m.minBridge) ||
     !isInt(m.minNativeVersionCode) ||
     !isInt(m.dbVersion) ||
@@ -292,16 +298,6 @@ function isPendingReady(state: WebBundleState): boolean {
   );
 }
 
-function isOlderManifest(manifest: OtaManifest, currentBuiltAt: string): boolean {
-  if (!currentBuiltAt) return false;
-  const incoming = Date.parse(manifest.builtAt);
-  const current = Date.parse(currentBuiltAt);
-  if (Number.isFinite(incoming) && Number.isFinite(current)) {
-    return incoming < current;
-  }
-  return manifest.builtAt < currentBuiltAt;
-}
-
 export type OtaDecision =
   | "rolled-back"
   | "ready"
@@ -318,10 +314,10 @@ export function evaluateOtaManifest(
   if (manifest.bundleId === currentId) {
     return isPendingReady(state) ? "ready" : "up-to-date";
   }
-  const currentBuiltAt = state.activeId
-    ? state.activeBuiltAt
-    : state.bundledBuiltAt;
-  if (isOlderManifest(manifest, currentBuiltAt)) return "up-to-date";
+  const currentBuildNumber = state.activeId
+    ? state.activeBuildNumber
+    : state.bundledBuildNumber;
+  if (manifest.buildNumber < currentBuildNumber) return "up-to-date";
   if (state.failedIds.includes(manifest.bundleId)) return "rolled-back";
   if (isPendingReady(state)) return "ready";
   if (

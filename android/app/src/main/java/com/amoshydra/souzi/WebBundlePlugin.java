@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.json.JSONArray;
@@ -68,6 +69,7 @@ public class WebBundlePlugin extends Plugin {
     private static final int MAX_FAILED_IDS = 10;
 
     private final Object bundleLock = new Object();
+    private final AtomicBoolean stagingInFlight = new AtomicBoolean(false);
 
     private SharedPreferences state() {
         return getContext().getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
@@ -138,6 +140,7 @@ public class WebBundlePlugin extends Plugin {
         if (minBridge < 0 || minBridge > BRIDGE_VERSION) return false;
         int minNative = manifest.optInt("minNativeVersionCode", -1);
         if (minNative < 0 || minNative > versionCode()) return false;
+        if (manifest.optInt("buildNumber", 0) < 1) return false;
         return manifest.optInt("dbVersion", -1) == bundledDbVersion();
     }
 
@@ -192,9 +195,14 @@ public class WebBundlePlugin extends Plugin {
         result.put("bundledSha", bundled.optString("gitSha", ""));
         result.put("bundledDbVersion", bundled.optInt("dbVersion", -1));
         result.put("bundledBuiltAt", bundled.optString("builtAt", ""));
+        result.put("bundledBuildNumber", bundled.optInt("buildNumber", 0));
         result.put(
             "activeBuiltAt",
             activeManifest == null ? "" : activeManifest.optString("builtAt", "")
+        );
+        result.put(
+            "activeBuildNumber",
+            activeManifest == null ? 0 : activeManifest.optInt("buildNumber", 0)
         );
         result.put("bridgeVersion", BRIDGE_VERSION);
         result.put("nativeVersionCode", versionCode());
@@ -238,6 +246,7 @@ public class WebBundlePlugin extends Plugin {
         String expectedSha = manifest.optString("sha256", "");
         int expectedBytes = manifest.optInt("bytes", 0);
         int schema = manifest.optInt("schema", 0);
+        int buildNumber = manifest.optInt("buildNumber", 0);
         int minBridge = manifest.optInt("minBridge", -1);
         int minNative = manifest.optInt("minNativeVersionCode", -1);
         int dbVersion = manifest.optInt("dbVersion", -1);
@@ -252,6 +261,7 @@ public class WebBundlePlugin extends Plugin {
             version.isEmpty() ||
             gitSha.isEmpty() ||
             builtAt.isEmpty() ||
+            buildNumber < 1 ||
             expectedBytes <= 0 ||
             expectedBytes > MAX_DOWNLOAD_BYTES
         ) {
@@ -297,13 +307,46 @@ public class WebBundlePlugin extends Plugin {
             call.reject("Bundle host is not allowed", "INVALID_HOST");
             return;
         }
+        synchronized (bundleLock) {
+            if (stagingInFlight.get()) {
+                call.reject("Another update is already downloading", "BUSY");
+                return;
+            }
+            cleanStagingDirs();
+            stagingInFlight.set(true);
+        }
         final int bytes = expectedBytes;
+        final String manifestJson = manifest.toString();
         // Keep the download off Capacitor's shared plugin thread so streaming
         // and speech calls are not blocked while a bundle downloads.
         new Thread(
-            () -> stageBundle(call, remote, bundleId, expectedSha, bytes),
+            () -> stageBundle(call, remote, manifestJson, expectedSha, bytes),
             "souzi-web-bundle-stage"
         ).start();
+    }
+
+    private void resolveFromWorker(PluginCall call, JSObject result) {
+        if (getBridge() != null) {
+            getBridge().executeOnMainThread(() -> call.resolve(result));
+        } else {
+            call.resolve(result);
+        }
+    }
+
+    private void rejectFromWorker(PluginCall call, String message, String code) {
+        if (getBridge() != null) {
+            getBridge().executeOnMainThread(() -> call.reject(message, code));
+        } else {
+            call.reject(message, code);
+        }
+    }
+
+    private void cleanStagingDirs() {
+        File[] children = bundlesDir().listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (child.getName().endsWith(".staging")) deleteRecursive(child);
+        }
     }
 
     private static boolean isValidSha256(String value) {
@@ -345,6 +388,7 @@ public class WebBundlePlugin extends Plugin {
             m.optString("version", ""),
             m.optString("gitSha", ""),
             m.optString("builtAt", ""),
+            String.valueOf(m.optInt("buildNumber", 0)),
             String.valueOf(m.optInt("minBridge", 0)),
             String.valueOf(m.optInt("minNativeVersionCode", 0)),
             String.valueOf(m.optInt("dbVersion", 0)),
@@ -431,74 +475,98 @@ public class WebBundlePlugin extends Plugin {
         call.resolve(result);
     }
 
-    private void stageBundle(PluginCall call, URL remote, String bundleId, String expectedSha, int expectedBytes) {
-        synchronized (bundleLock) {
+    private void stageBundle(PluginCall call, URL remote, String manifestJson, String expectedSha, int expectedBytes) {
+        File staging = null;
+        File zip = null;
+        try {
+            JSONObject manifest = new JSONObject(manifestJson);
+            String bundleId = manifest.optString("bundleId", "");
             if (failedIds().contains(bundleId)) {
-                call.reject("Bundle was rolled back earlier", "ROLLED_BACK");
+                rejectFromWorker(call, "Bundle was rolled back earlier", "ROLLED_BACK");
                 return;
             }
-            File staging = null;
-            File zip = null;
-            try {
-                File cacheDir = getContext().getCacheDir();
-                zip = File.createTempFile("web-bundle-", ".zip", cacheDir);
-                MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                long downloaded = downloadTo(remote, zip, digest, expectedBytes);
-                if (downloaded != expectedBytes) {
-                    call.reject("Bundle size mismatch", "SIZE_MISMATCH");
-                    return;
-                }
-                String actualSha = hex(digest.digest());
-                if (!actualSha.equalsIgnoreCase(expectedSha)) {
-                    call.reject("Bundle checksum mismatch", "SHA_MISMATCH");
-                    return;
-                }
 
-                File target = bundleDir(bundleId);
-                if (!isInsideBundlesDir(target)) {
-                    call.reject("Invalid bundle destination", "INVALID_ARGS");
-                    return;
-                }
-                staging = new File(bundlesDir(), bundleId + "." + UUID.randomUUID() + ".staging");
-                staging.mkdirs();
-                unzip(zip, staging);
-                ensureCoreData(staging);
-                if (!new File(staging, "index.html").isFile()) {
-                    call.reject("Bundle has no index.html", "INVALID_BUNDLE");
-                    return;
-                }
-                JSONObject stagedManifest = readBundleManifest(staging);
-                if (
-                    stagedManifest == null ||
-                    !bundleId.equals(stagedManifest.optString("bundleId", "")) ||
-                    stagedManifest.optInt("schema", 0) != 1 ||
-                    stagedManifest.optInt("minBridge", -1) > BRIDGE_VERSION ||
-                    stagedManifest.optInt("minBridge", -1) < 0 ||
-                    stagedManifest.optInt("dbVersion", -1) != bundledDbVersion()
-                ) {
-                    call.reject("Bundle manifest is incompatible", "INCOMPATIBLE");
+            File cacheDir = getContext().getCacheDir();
+            zip = File.createTempFile("web-bundle-", ".zip", cacheDir);
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            long downloaded = downloadTo(remote, zip, digest, expectedBytes);
+            if (downloaded != expectedBytes) {
+                rejectFromWorker(call, "Bundle size mismatch", "SIZE_MISMATCH");
+                return;
+            }
+            String actualSha = hex(digest.digest());
+            if (!actualSha.equalsIgnoreCase(expectedSha)) {
+                rejectFromWorker(call, "Bundle checksum mismatch", "SHA_MISMATCH");
+                return;
+            }
+
+            staging = new File(bundlesDir(), bundleId + "." + UUID.randomUUID() + ".staging");
+            if (!staging.mkdirs()) {
+                rejectFromWorker(call, "Could not create staging directory", "INSTALL_FAILED");
+                return;
+            }
+            unzip(zip, staging);
+            ensureCoreData(staging);
+            if (!new File(staging, "index.html").isFile()) {
+                rejectFromWorker(call, "Bundle has no index.html", "INVALID_BUNDLE");
+                return;
+            }
+            JSONObject stagedManifest = readBundleManifest(staging);
+            if (!manifestMatches(manifest, stagedManifest)) {
+                rejectFromWorker(call, "Bundle manifest does not match the signed manifest", "INCOMPATIBLE");
+                return;
+            }
+
+            File target = bundleDir(bundleId);
+            if (!isInsideBundlesDir(target)) {
+                rejectFromWorker(call, "Invalid bundle destination", "INVALID_ARGS");
+                return;
+            }
+            synchronized (bundleLock) {
+                if (failedIds().contains(bundleId)) {
+                    rejectFromWorker(call, "Bundle was rolled back earlier", "ROLLED_BACK");
                     return;
                 }
                 deleteRecursive(target);
                 if (!staging.renameTo(target)) {
-                    call.reject("Could not move bundle into place", "INSTALL_FAILED");
+                    rejectFromWorker(call, "Could not move bundle into place", "INSTALL_FAILED");
                     return;
                 }
                 staging = null;
-
-                JSObject result = new JSObject();
-                result.put("bundleId", bundleId);
-                result.put("path", target.getAbsolutePath());
-                result.put("bytes", downloaded);
-                result.put("sha256", actualSha);
-                call.resolve(result);
-            } catch (Exception ex) {
-                call.reject("Could not download bundle: " + ex.getMessage(), "DOWNLOAD_FAILED");
-            } finally {
-                if (staging != null) deleteRecursive(staging);
-                if (zip != null) zip.delete();
             }
+
+            JSObject result = new JSObject();
+            result.put("bundleId", bundleId);
+            result.put("path", target.getAbsolutePath());
+            result.put("bytes", downloaded);
+            result.put("sha256", actualSha);
+            resolveFromWorker(call, result);
+        } catch (Exception ex) {
+            rejectFromWorker(call, "Could not download bundle: " + ex.getMessage(), "DOWNLOAD_FAILED");
+        } finally {
+            if (staging != null) deleteRecursive(staging);
+            if (zip != null) zip.delete();
+            stagingInFlight.set(false);
         }
+    }
+
+    private boolean manifestMatches(JSONObject signed, JSONObject staged) {
+        if (staged == null) return false;
+        String[] stringFields = { "bundleId", "version", "gitSha", "builtAt" };
+        for (String field : stringFields) {
+            if (!signed.optString(field, "").equals(staged.optString(field, ""))) return false;
+        }
+        String[] intFields = {
+            "schema",
+            "buildNumber",
+            "minBridge",
+            "minNativeVersionCode",
+            "dbVersion",
+        };
+        for (String field : intFields) {
+            if (signed.optInt(field, -1) != staged.optInt(field, -2)) return false;
+        }
+        return true;
     }
 
     private void ensureCoreData(File staging) throws IOException {
@@ -572,42 +640,60 @@ public class WebBundlePlugin extends Plugin {
     }
 
     private long downloadTo(URL url, File target, MessageDigest digest, int expectedBytes) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        connection.setConnectTimeout(15000);
-        connection.setReadTimeout(30000);
-        connection.setInstanceFollowRedirects(true);
-        connection.setRequestProperty("Cache-Control", "no-store");
-        int status = connection.getResponseCode();
-        if (status != HttpURLConnection.HTTP_OK) {
-            connection.disconnect();
-            throw new IOException("HTTP " + status);
-        }
-        URL finalUrl = connection.getURL();
-        if (!isAllowedRemote(finalUrl)) {
-            connection.disconnect();
-            throw new IOException("redirected to a disallowed host");
-        }
-        long total = 0;
-        long deadline = System.currentTimeMillis() + 120_000L;
-        try (InputStream in = new BufferedInputStream(connection.getInputStream());
-             OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
-            byte[] buffer = new byte[16384];
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                if (System.currentTimeMillis() > deadline) {
-                    throw new IOException("download timed out");
-                }
-                total += read;
-                if (total > MAX_DOWNLOAD_BYTES || total > expectedBytes + 1) {
-                    throw new IOException("bundle is larger than declared");
-                }
-                digest.update(buffer, 0, read);
-                out.write(buffer, 0, read);
+        URL current = url;
+        for (int hop = 0; hop <= 5; hop++) {
+            HttpURLConnection connection = (HttpURLConnection) current.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("Cache-Control", "no-store");
+            int status;
+            try {
+                status = connection.getResponseCode();
+            } catch (IOException ex) {
+                connection.disconnect();
+                throw ex;
             }
-        } finally {
-            connection.disconnect();
+            if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                String location = connection.getHeaderField("Location");
+                connection.disconnect();
+                if (location == null || location.isEmpty()) {
+                    throw new IOException("redirect without location");
+                }
+                URL next = new URL(current, location);
+                if (!isAllowedRemote(next) || !isAllowedBundleUrl(next)) {
+                    throw new IOException("redirected to a disallowed URL");
+                }
+                current = next;
+                continue;
+            }
+            if (status != HttpURLConnection.HTTP_OK) {
+                connection.disconnect();
+                throw new IOException("HTTP " + status);
+            }
+            long total = 0;
+            long deadline = System.currentTimeMillis() + 120_000L;
+            try (InputStream in = new BufferedInputStream(connection.getInputStream());
+                 OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
+                byte[] buffer = new byte[16384];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    if (System.currentTimeMillis() > deadline) {
+                        throw new IOException("download timed out");
+                    }
+                    total += read;
+                    if (total > MAX_DOWNLOAD_BYTES || total > expectedBytes + 1) {
+                        throw new IOException("bundle is larger than declared");
+                    }
+                    digest.update(buffer, 0, read);
+                    out.write(buffer, 0, read);
+                }
+            } finally {
+                connection.disconnect();
+            }
+            return total;
         }
-        return total;
+        throw new IOException("too many redirects");
     }
 
     private boolean isAllowedRemote(URL remote) {

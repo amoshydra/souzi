@@ -84,6 +84,12 @@ if (
   process.exit(1);
 }
 
+const buildNumber = Number(bundleInfo.buildNumber || 0);
+if (!Number.isInteger(buildNumber) || buildNumber < 1 || buildNumber > 2147483647) {
+  console.error("dist/web-bundle.json has no valid buildNumber (set WEB_BUILD_NUMBER)");
+  process.exit(1);
+}
+
 const derivedPublicKey = createPublicKey(privateKey);
 const derivedSpki = derivedPublicKey
   .export({ type: "spki", format: "der" })
@@ -95,11 +101,17 @@ if (derivedSpki !== PINNED_PUBLIC_KEY_SPKI_B64) {
   process.exit(1);
 }
 
-const minNativeVersionCode = Number(
-  process.env.OTA_MIN_NATIVE_VERSION_CODE ??
-    bundleInfo.minNativeVersionCode ??
-    0,
-);
+if (
+  process.env.OTA_MIN_NATIVE_VERSION_CODE &&
+  Number(process.env.OTA_MIN_NATIVE_VERSION_CODE) !==
+    Number(bundleInfo.minNativeVersionCode || 0)
+) {
+  console.error(
+    "OTA_MIN_NATIVE_VERSION_CODE does not match WEB_MIN_NATIVE_VERSION_CODE baked into the bundle",
+  );
+  process.exit(1);
+}
+const minNativeVersionCode = Number(bundleInfo.minNativeVersionCode || 0);
 if (
   !Number.isInteger(minNativeVersionCode) ||
   minNativeVersionCode < 0 ||
@@ -125,6 +137,7 @@ const manifest = {
   version: bundleInfo.version,
   gitSha: bundleInfo.gitSha,
   builtAt: bundleInfo.builtAt,
+  buildNumber,
   minBridge: bundleInfo.minBridge,
   minNativeVersionCode,
   dbVersion: bundleInfo.dbVersion,
@@ -140,6 +153,7 @@ const payload = [
   manifest.version,
   manifest.gitSha,
   manifest.builtAt,
+  manifest.buildNumber,
   manifest.minBridge,
   manifest.minNativeVersionCode,
   manifest.dbVersion,

@@ -54,6 +54,7 @@ export default defineConfig({
           version: pkg.version,
           gitSha: sha,
           builtAt: process.env.WEB_BUILT_AT || gitCommitTime(),
+          buildNumber: Number(process.env.WEB_BUILD_NUMBER || 0),
           minBridge: OTA_BRIDGE_VERSION,
           minNativeVersionCode: Number(process.env.WEB_MIN_NATIVE_VERSION_CODE || 0),
           dbVersion: DB_VERSION,

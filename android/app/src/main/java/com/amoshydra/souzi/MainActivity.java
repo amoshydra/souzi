@@ -80,6 +80,7 @@ public class MainActivity extends BridgeActivity {
         String pendingId = state.getString("pendingId", "");
 
         if (!activeId.isEmpty() && !isUsableBundle(activePath, activeId)) {
+            addFailed(editor, activeId);
             if (isSafeBundlePath(activePath)) deleteRecursive(activePath);
             editor
                 .remove("activeId")
@@ -129,6 +130,27 @@ public class MainActivity extends BridgeActivity {
             webViewEditor.putString(SERVER_PATH_KEY, activePath);
         }
         webViewEditor.commit();
+        pruneBundlesAtBoot(
+            state.getString("activeId", ""),
+            state.getString("previousId", "")
+        );
+    }
+
+    private void pruneBundlesAtBoot(String activeId, String previousId) {
+        File dir = bundlesDir();
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            String name = child.getName();
+            if (name.endsWith(".staging")) {
+                deleteRecursive(child);
+                continue;
+            }
+            if (!isSafeBundlePath(child.getAbsolutePath())) continue;
+            if (!name.equals(activeId) && !name.equals(previousId)) {
+                deleteRecursive(child);
+            }
+        }
     }
 
     private File bundlesDir() {

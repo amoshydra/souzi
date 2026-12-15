@@ -30,6 +30,7 @@ async function makeSignedManifest(): Promise<{
     version: "0.3.14",
     gitSha: "abc1234",
     builtAt: "2026-12-15T00:00:00Z",
+    buildNumber: 50,
     minBridge: 1,
     minNativeVersionCode: 0,
     dbVersion: 9,
@@ -113,7 +114,9 @@ function state(overrides: Partial<WebBundleState> = {}): WebBundleState {
     bundledSha: "old0001",
     bundledDbVersion: 9,
     bundledBuiltAt: "2026-12-10T00:00:00Z",
+    bundledBuildNumber: 0,
     activeBuiltAt: "",
+    activeBuildNumber: 0,
     bridgeVersion: 1,
     nativeVersionCode: 100117,
     failedIds: [],
@@ -144,17 +147,24 @@ describe("OTA decisions", () => {
     ).toBe("needs-app-update");
   });
 
-  it("reports older manifests as up to date instead of downgrading", async () => {
+  it("orders releases by build number, not wall-clock timestamps", async () => {
     const { manifest } = await makeSignedManifest();
     expect(
-      evaluateOtaManifest(manifest, state({ bundledBuiltAt: "2026-12-20T00:00:00Z" })),
+      evaluateOtaManifest(manifest, state({ bundledBuildNumber: 51 })),
     ).toBe("up-to-date");
+    // A clock-skewed older builtAt must not suppress a newer build number.
+    expect(
+      evaluateOtaManifest(
+        { ...manifest, builtAt: "2020-01-01T00:00:00Z" },
+        state({ bundledBuildNumber: 10 }),
+      ),
+    ).toBe("available");
     // A newer APK with a newer DB version must not call an older manifest
     // "needs app update".
     expect(
       evaluateOtaManifest(
-        { ...manifest, dbVersion: 8 },
-        state({ bundledDbVersion: 10, bundledBuiltAt: "2026-12-20T00:00:00Z" }),
+        { ...manifest, buildNumber: 10, dbVersion: 8 },
+        state({ bundledDbVersion: 10, bundledBuildNumber: 50 }),
       ),
     ).toBe("up-to-date");
   });
@@ -169,7 +179,7 @@ describe("OTA decisions", () => {
         manifest,
         state({
           failedIds: [manifest.bundleId],
-          bundledBuiltAt: "2026-12-20T00:00:00Z",
+          bundledBuildNumber: 100,
         }),
       ),
     ).toBe("up-to-date");

@@ -14,6 +14,7 @@ function match(source, pattern, label) {
 }
 
 const ts = read("src/lib/ota-config.ts");
+const webUpdate = read("src/lib/web-update.ts");
 const java = read(
   "android/app/src/main/java/com/amoshydra/souzi/WebBundlePlugin.java",
 );
@@ -55,4 +56,49 @@ if (tsBridge !== javaBridge) {
   process.exit(1);
 }
 
-console.log("OTA config copies match:", tsKeyId, "bridge", tsBridge);
+function fieldsFrom(source, pattern) {
+  return [...source.matchAll(pattern)].map((m) => m[1]);
+}
+
+const tsPayloadStart = webUpdate.indexOf("export function manifestSigningPayload");
+const tsFields = fieldsFrom(
+  webUpdate.slice(
+    tsPayloadStart,
+    webUpdate.indexOf("].join", tsPayloadStart),
+  ),
+  /manifest\.(\w+)/g,
+);
+const scriptPayloadStart = script.indexOf("const payload = [");
+const scriptFields = fieldsFrom(
+  script.slice(scriptPayloadStart, script.indexOf("].join", scriptPayloadStart)),
+  /manifest\.(\w+)/g,
+);
+const javaCanonicalStart = java.indexOf("private static String canonicalManifest");
+const javaFields = fieldsFrom(
+  java.slice(
+    javaCanonicalStart,
+    java.indexOf("private static byte[] p1363ToDer", javaCanonicalStart),
+  ),
+  /opt(?:Int|Long|String)\("(\w+)"/g,
+);
+const expected = JSON.stringify(tsFields);
+if (
+  tsFields.length === 0 ||
+  JSON.stringify(scriptFields) !== expected ||
+  JSON.stringify(javaFields) !== expected
+) {
+  console.error("Signed manifest field order differs across TS, Java and publish script");
+  console.error("  TS:", tsFields.join(","));
+  console.error("  script:", scriptFields.join(","));
+  console.error("  Java:", javaFields.join(","));
+  process.exit(1);
+}
+
+console.log(
+  "OTA config copies match:",
+  tsKeyId,
+  "bridge",
+  tsBridge,
+  "payload",
+  tsFields.join(","),
+);

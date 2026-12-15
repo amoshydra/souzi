@@ -56,6 +56,7 @@ jobs:
           WEB_BUNDLE_ID="web-${GITHUB_SHA::7}" \
           WEB_GIT_SHA="${GITHUB_SHA}" \
           WEB_BUILT_AT="$(git show -s --format=%cI HEAD)" \
+          WEB_BUILD_NUMBER="${GITHUB_RUN_NUMBER}" \
           VITE_OUT_DIR=dist-android pnpm build
 
       - name: Sign and package web update

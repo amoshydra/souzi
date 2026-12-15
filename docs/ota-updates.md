@@ -5,17 +5,19 @@ APK. Native code (plugins, permissions, Java) still needs a normal APK release.
 
 ## How it works
 
-- Only pushes to `main` publish OTA bundles and deploy Pages. Tag runs only
-  build the APK; `workflow_dispatch` on another ref does not touch Pages.
+- Only `main` publishes OTA bundles and deploys Pages (pushes and manual
+  dispatches on `main`). Tag runs only build the APK; `workflow_dispatch` on
+  another ref does not touch Pages.
 - Push to `main` builds two things:
   - the GitHub Pages site (`VITE_BASE_PATH=/souzi/`)
   - an Android web bundle (`VITE_BASE_PATH=/`) packed as a zip
 - `scripts/publish-web-bundle.mjs` zips `dist`, hashes it, builds
   `latest.json` and signs it with ECDSA P-256. It refuses to publish unless
   the signing key matches the public key pinned in the app.
-- Bundle ids are `web-<short sha>`; `builtAt` is the commit timestamp, so a tag
-  APK built later still matches its manifest and older commits cannot look
-  newer.
+- Bundle ids are `web-<short sha>`. Releases are ordered by a signed
+  `buildNumber` (the CI run number for published bundles, `0` for APK
+  baselines), not wall-clock timestamps, so skewed commit dates cannot stall
+  updates and older APK baselines still accept newer bundles.
 - `deploy-pages` publishes:
 
   ```
@@ -25,7 +27,7 @@ APK. Native code (plugins, permissions, Java) still needs a normal APK release.
 
 - The app checks `latest.json` at launch (throttled to 12 h), verifies the
   manifest signature, downloads the zip, verifies its size and SHA-256, unzips
-  it to `filesDir/web-bundles/<bundleId>/`, and points Capacitor's local server
+  it to `noBackupFilesDir/web-bundles/<bundleId>/`, and points Capacitor's local server
   at it.
 
 The origin stays `https://localhost`, so IndexedDB, localStorage, Preferences
@@ -38,12 +40,26 @@ when a new APK is installed.
 - `WebBundlePlugin.java`: `getState`, `stage`, `activate`, `markHealthy`,
   `reset`, `clearFailed`, `getNetworkStatus`.
 - `stage` verifies the ECDSA P-256 manifest signature in Java and enforces
-  schema, bridge/app compatibility, `dbVersion`, bundle-id format, required
-  fields, the Pages bundle URL shape and the failed-id blocklist (re-checked
-  under the staging lock); `activate` re-validates the staged bundle manifest
-  including `minNativeVersionCode`. The web layer repeats the checks for clear
-  UI status and a downgrade guard; an older blocklisted manifest reports
-  up-to-date instead of rolled-back.
+  schema, build number, bridge/app compatibility, `dbVersion`, bundle-id
+  format, required fields, the Pages bundle URL shape and the failed-id
+  blocklist; `activate` re-validates the staged bundle manifest including
+  `minNativeVersionCode`, and `stageBundle` checks every signed metadata field
+  against the zip's embedded `web-bundle.json`. The web layer repeats the
+  checks for clear UI status and a downgrade guard; an older blocklisted
+  manifest reports up-to-date instead of rolled-back.
+- Downloads and unzipping happen outside the bundle lock; only the short
+  target swap and state updates are serialized, so reset/activate never wait
+  on network I/O. Redirects are followed manually with host/port/path
+  validation at each hop (max 5), and worker results are marshalled back to the
+  UI thread. Only one stage can run at a time; stale staging directories are
+  removed on boot and before a new stage.
+- `markWebBundleHealthy()` fires after a 2 s error-free window following shell
+  mount, so early runtime errors still allow rollback while slow or failed
+  dictionary initialization does not cause a false rollback. If initialization
+  fails the app falls back to the setup screen.
+- An unusable active bundle discovered at boot is added to `failedIds` before
+  falling back, so a deterministically bad bundle is not downloaded every
+  launch. Obsolete bundle directories are pruned at boot.
 - The zip excludes only the core dictionary file (`data/ecdict-core.json.gz`
   or `.json`). On install the plugin copies the core dictionary from the
   active bundle or from the APK asset (`public/data/ecdict-core.json`; Android
@@ -93,9 +109,6 @@ when a new APK is installed.
 - `src/lib/ota-config.ts`: manifest URL, bundle host, key id and the public key.
 - `src/App.tsx`: calls `markWebBundleHealthy()` after boot and auto-checks 2.5 s
   later.
-- `markWebBundleHealthy()` fires as soon as the app shell mounts, not after
-  dictionary initialization, so slow data loading or an init failure cannot
-  trigger a false rollback.
 - Settings → App updates: shows app/interface versions, toggles auto-update
   and Wi-Fi-only downloads (auto is throttled to 12 h, checks connectivity
   through the native plugin, treats metered Wi-Fi as not allowed, and only
