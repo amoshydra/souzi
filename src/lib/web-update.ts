@@ -37,6 +37,13 @@ export type WebBundleState = {
   nativeVersionCode: number;
   failedIds: string[];
   endpoint?: string;
+  disabled?: boolean;
+};
+
+export type OtaNetworkStatus = {
+  online: boolean;
+  wifi: boolean;
+  metered: boolean;
 };
 
 export type OtaCheckResult =
@@ -58,11 +65,9 @@ export type OtaCheckResult =
 type NativeWebBundlePlugin = {
   getState(): Promise<WebBundleState>;
   stage(options: {
-    url: string;
-    bundleId: string;
-    sha256: string;
-    bytes: number;
+    manifest: OtaManifest;
   }): Promise<{ bundleId: string; path: string; bytes: number; sha256: string }>;
+  getNetworkStatus(): Promise<OtaNetworkStatus>;
   activate(options: {
     bundleId: string;
     reload: boolean;
@@ -74,6 +79,49 @@ type NativeWebBundlePlugin = {
 
 const WebBundle = registerPlugin<NativeWebBundlePlugin>("WebBundle");
 const CHECKED_AT_KEY = "souzi-ota-checked-at";
+const AUTO_KEY = "souzi-ota-auto";
+const WIFI_ONLY_KEY = "souzi-ota-wifi-only";
+
+export function loadOtaAuto(): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveOtaAuto(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_KEY, enabled ? "1" : "0");
+  } catch {
+    // Storage unavailable; the next start falls back to the default.
+  }
+}
+
+export function loadOtaWifiOnly(): boolean {
+  try {
+    return localStorage.getItem(WIFI_ONLY_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveOtaWifiOnly(enabled: boolean): void {
+  try {
+    localStorage.setItem(WIFI_ONLY_KEY, enabled ? "1" : "0");
+  } catch {
+    // Storage unavailable; the next start falls back to the default.
+  }
+}
+
+export async function getOtaNetworkStatus(): Promise<OtaNetworkStatus | null> {
+  if (!isOtaSupported()) return null;
+  try {
+    return await WebBundle.getNetworkStatus();
+  } catch {
+    return null;
+  }
+}
 
 export function isOtaSupported(): boolean {
   return (
@@ -231,6 +279,7 @@ export async function checkForWebUpdate(options?: {
   if (!isOtaSupported()) return { status: "unsupported" };
   try {
     const state = await WebBundle.getState();
+    if (state.disabled) return { status: "unsupported" };
     const manifest =
       options?.manifest ??
       (await fetchOtaManifest(options?.endpoint, options?.publicKeySpkiB64));
@@ -262,12 +311,7 @@ export async function checkForWebUpdate(options?: {
       return { status: "available", manifest, state };
     }
 
-    await WebBundle.stage({
-      url: manifest.url,
-      bundleId: manifest.bundleId,
-      sha256: manifest.sha256,
-      bytes: manifest.bytes,
-    });
+    await WebBundle.stage({ manifest });
     await WebBundle.activate({ bundleId: manifest.bundleId, reload: false });
     const nextState = await WebBundle.getState();
     return { status: "ready", manifest, state: nextState };
@@ -295,7 +339,14 @@ export async function resetToBundledWeb(): Promise<void> {
 export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
   if (!isOtaSupported()) return null;
   try {
+    if (!loadOtaAuto()) return null;
     if (navigator.onLine === false) return null;
+    const state = await WebBundle.getState();
+    if (state.disabled) return null;
+    if (loadOtaWifiOnly()) {
+      const network = await WebBundle.getNetworkStatus().catch(() => null);
+      if (!network || !network.online || !network.wifi) return null;
+    }
     const last = Number(localStorage.getItem(CHECKED_AT_KEY) ?? 0);
     if (Number.isFinite(last) && Date.now() - last < OTA_CHECK_INTERVAL_MS) {
       return null;

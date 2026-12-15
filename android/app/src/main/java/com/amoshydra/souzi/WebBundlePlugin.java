@@ -3,7 +3,11 @@ package com.amoshydra.souzi;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
-import android.os.Build;
+import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.util.Base64;
 import androidx.core.content.pm.PackageInfoCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -23,11 +27,13 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
 import java.security.MessageDigest;
-import java.util.ArrayList;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -51,6 +57,9 @@ public class WebBundlePlugin extends Plugin {
     private static final long MAX_DOWNLOAD_BYTES = 20L * 1024 * 1024;
     private static final long MAX_UNZIPPED_BYTES = 60L * 1024 * 1024;
     private static final int BRIDGE_VERSION = 1;
+    private static final String OTA_KEY_ID = "ota-1";
+    private static final String OTA_PUBLIC_KEY_SPKI_B64 =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDWrtt+k/LNoPw5XUJbkpnXdR4zk07OC1KvIDAknIgrnSJl1rpCUgSPkBWUOvgXYtKNXDFXrvzLXcw/GCHoNXZg==";
     private static final String BUNDLE_ENDPOINT = "https://amoshydra.github.io/souzi/android/latest.json";
 
     private SharedPreferences state() {
@@ -128,6 +137,7 @@ public class WebBundlePlugin extends Plugin {
         for (String id : failedIds()) failed.put(id);
         result.put("failedIds", failed);
         result.put("endpoint", BUNDLE_ENDPOINT);
+        result.put("disabled", isFdroidInstall());
         call.resolve(result);
     }
 
@@ -155,25 +165,147 @@ public class WebBundlePlugin extends Plugin {
 
     @PluginMethod
     public void stage(PluginCall call) {
-        String url = call.getString("url", "");
-        String bundleId = call.getString("bundleId", "");
-        String expectedSha = call.getString("sha256", "");
-        Integer expectedBytes = call.getInt("bytes");
-        if (url.isEmpty() || bundleId.isEmpty() || expectedSha.isEmpty() || expectedBytes == null) {
+        if (isFdroidInstall()) {
+            call.reject("Updates are handled by F-Droid", "DISABLED");
+            return;
+        }
+        JSObject manifest = call.getObject("manifest");
+        if (manifest == null) {
+            call.reject("Missing bundle manifest", "INVALID_ARGS");
+            return;
+        }
+        String url = manifest.optString("url", "");
+        String bundleId = manifest.optString("bundleId", "");
+        String expectedSha = manifest.optString("sha256", "");
+        int expectedBytes = manifest.optInt("bytes", 0);
+        if (url.isEmpty() || bundleId.isEmpty() || expectedSha.isEmpty() || expectedBytes <= 0) {
             call.reject("Missing bundle fields", "INVALID_ARGS");
             return;
         }
-        if (!bundleId.matches("[A-Za-z0-9._-]+") || expectedBytes <= 0 || expectedBytes > MAX_DOWNLOAD_BYTES) {
+        if (!bundleId.matches("[A-Za-z0-9._-]+") || expectedBytes > MAX_DOWNLOAD_BYTES) {
             call.reject("Invalid bundle id or size", "INVALID_ARGS");
             return;
         }
-        final int bytes = expectedBytes;
+        if (!OTA_KEY_ID.equals(manifest.optString("keyId", "")) || !verifyManifestSignature(manifest)) {
+            call.reject("Manifest signature is invalid", "INVALID_SIGNATURE");
+            return;
+        }
         // Keep the download off Capacitor's shared plugin thread so streaming
         // and speech calls are not blocked while a bundle downloads.
         new Thread(
-            () -> stageBundle(call, url, bundleId, expectedSha, bytes),
+            () -> stageBundle(call, url, bundleId, expectedSha, expectedBytes),
             "souzi-web-bundle-stage"
         ).start();
+    }
+
+    private boolean verifyManifestSignature(JSObject manifest) {
+        try {
+            byte[] raw = Base64.decode(manifest.optString("signature", ""), Base64.DEFAULT);
+            if (raw.length != 64) return false;
+            byte[] der = p1363ToDer(raw);
+            byte[] keyBytes = Base64.decode(OTA_PUBLIC_KEY_SPKI_B64, Base64.DEFAULT);
+            PublicKey key = KeyFactory.getInstance("EC").generatePublic(
+                new X509EncodedKeySpec(keyBytes)
+            );
+            Signature verifier = Signature.getInstance("SHA256withECDSA");
+            verifier.initVerify(key);
+            verifier.update(canonicalManifest(manifest).getBytes(StandardCharsets.UTF_8));
+            return verifier.verify(der);
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    private static String canonicalManifest(JSObject m) {
+        return String.join(
+            "\n",
+            String.valueOf(m.optInt("schema", 0)),
+            m.optString("bundleId", ""),
+            m.optString("version", ""),
+            m.optString("gitSha", ""),
+            m.optString("builtAt", ""),
+            String.valueOf(m.optInt("minBridge", 0)),
+            String.valueOf(m.optInt("minNativeVersionCode", 0)),
+            String.valueOf(m.optInt("dbVersion", 0)),
+            m.optString("url", ""),
+            String.valueOf(m.optLong("bytes", 0)),
+            m.optString("sha256", ""),
+            m.optString("keyId", "")
+        );
+    }
+
+    private static byte[] p1363ToDer(byte[] signature) throws IOException {
+        byte[] r = Arrays.copyOfRange(signature, 0, 32);
+        byte[] s = Arrays.copyOfRange(signature, 32, 64);
+        byte[] rInt = derInteger(r);
+        byte[] sInt = derInteger(s);
+        int length = rInt.length + sInt.length;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(0x30);
+        if (length < 0x80) {
+            out.write(length);
+        } else {
+            out.write(0x81);
+            out.write(length);
+        }
+        out.write(rInt);
+        out.write(sInt);
+        return out.toByteArray();
+    }
+
+    private static byte[] derInteger(byte[] value) throws IOException {
+        int offset = 0;
+        while (offset < value.length - 1 && value[offset] == 0) offset++;
+        byte[] trimmed = Arrays.copyOfRange(value, offset, value.length);
+        boolean negative = (trimmed[0] & 0x80) != 0;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(0x02);
+        int length = trimmed.length + (negative ? 1 : 0);
+        out.write(length);
+        if (negative) out.write(0);
+        out.write(trimmed);
+        return out.toByteArray();
+    }
+
+    private boolean isFdroidInstall() {
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            String installer;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                installer = pm.getInstallSourceInfo(getContext().getPackageName()).getInstallingPackageName();
+            } else {
+                installer = pm.getInstallerPackageName(getContext().getPackageName());
+            }
+            return "org.fdroid.fdroid".equals(installer);
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    @PluginMethod
+    public void getNetworkStatus(PluginCall call) {
+        JSObject result = new JSObject();
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(
+                Context.CONNECTIVITY_SERVICE
+            );
+            Network network = cm == null ? null : cm.getActiveNetwork();
+            NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+            boolean online = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            boolean wifi = caps != null && (
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            );
+            boolean metered = caps != null && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            result.put("online", online);
+            result.put("wifi", wifi);
+            result.put("metered", metered);
+        } catch (Exception ex) {
+            result.put("online", false);
+            result.put("wifi", false);
+            result.put("metered", true);
+        }
+        call.resolve(result);
     }
 
     private void stageBundle(PluginCall call, String url, String bundleId, String expectedSha, int expectedBytes) {
@@ -209,6 +341,7 @@ public class WebBundlePlugin extends Plugin {
             deleteRecursive(staging);
             staging.mkdirs();
             unzip(zip, staging);
+            copyDataIntoBundle(staging);
             if (!new File(staging, "index.html").isFile()) {
                 call.reject("Bundle has no index.html", "INVALID_BUNDLE");
                 return;
@@ -241,6 +374,63 @@ public class WebBundlePlugin extends Plugin {
         boolean debuggable =
             (getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         return debuggable && ("localhost".equals(host) || "127.0.0.1".equals(host) || "10.0.2.2".equals(host));
+    }
+
+    private void copyDataIntoBundle(File staging) throws IOException {
+        File destData = new File(staging, "data");
+        if (destData.isDirectory()) {
+            String[] existing = destData.list();
+            if (existing != null && existing.length > 0) return;
+        }
+        String activePath = state().getString("activePath", "");
+        if (!activePath.isEmpty()) {
+            File activeData = new File(activePath, "data");
+            if (activeData.isDirectory()) {
+                copyDirectory(activeData, destData);
+                return;
+            }
+        }
+        copyAssetDirectory("public/data", destData);
+    }
+
+    private void copyDirectory(File src, File dest) throws IOException {
+        if (!dest.exists() && !dest.mkdirs()) throw new IOException("Could not create " + dest);
+        File[] children = src.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            File target = new File(dest, child.getName());
+            if (child.isDirectory()) {
+                copyDirectory(child, target);
+            } else {
+                try (InputStream in = new BufferedInputStream(new FileInputStream(child));
+                     OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
+                    copyStream(in, out);
+                }
+            }
+        }
+    }
+
+    private void copyAssetDirectory(String assetPath, File dest) throws IOException {
+        String[] children = getContext().getAssets().list(assetPath);
+        if (children == null || children.length == 0) {
+            File parent = dest.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            try (InputStream in = new BufferedInputStream(getContext().getAssets().open(assetPath));
+                 OutputStream out = new BufferedOutputStream(new FileOutputStream(dest))) {
+                copyStream(in, out);
+            }
+            return;
+        }
+        if (!dest.exists() && !dest.mkdirs()) throw new IOException("Could not create " + dest);
+        for (String child : children) {
+            copyAssetDirectory(assetPath + "/" + child, new File(dest, child));
+        }
+    }
+
+    private static void copyStream(InputStream in, OutputStream out) throws IOException {
+        byte[] buffer = new byte[16384];
+        int read;
+        while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
     }
 
     private long downloadTo(URL url, File target, MessageDigest digest, int expectedBytes) throws IOException {
@@ -327,6 +517,10 @@ public class WebBundlePlugin extends Plugin {
 
     @PluginMethod
     public void activate(PluginCall call) {
+        if (isFdroidInstall()) {
+            call.reject("Updates are handled by F-Droid", "DISABLED");
+            return;
+        }
         String bundleId = call.getString("bundleId", "");
         boolean reload = call.getBoolean("reload", false);
         if (!bundleId.matches("[A-Za-z0-9._-]+")) {

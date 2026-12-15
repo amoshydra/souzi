@@ -34,6 +34,9 @@ function collect(dir) {
         walk(full);
       } else {
         const rel = relative(dir, full).split(sep).join("/");
+        // The bundled core/data files ship with the APK; the native installer
+        // copies them into each staged bundle so updates stay small.
+        if (rel === "data" || rel.startsWith("data/")) continue;
         files[rel] = new Uint8Array(readFileSync(full));
       }
     }

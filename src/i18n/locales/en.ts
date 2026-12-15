@@ -332,6 +332,8 @@ export const en = {
     updatesAppNeeded: "This update needs a newer app version.",
     updatesRolledBack: "The last update was undone after a problem. Waiting for a fixed build.",
     updatesError: "Could not check for updates.",
+    updatesAuto: "Update the interface automatically",
+    updatesWifiOnly: "Download updates on Wi-Fi only",
     updatesReset: "Return to built-in version",
     updatesResetHint: "Use this if an update causes trouble.",
   },

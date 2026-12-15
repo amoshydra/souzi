@@ -30,7 +30,13 @@ when a new APK is installed.
 ## Native side
 
 - `WebBundlePlugin.java`: `getState`, `stage`, `activate`, `markHealthy`,
-  `reset`, `clearFailed`.
+  `reset`, `clearFailed`, `getNetworkStatus`.
+- `stage` verifies the ECDSA P-256 manifest signature in Java before
+  downloading, so the native side does not rely on the web bundle's check.
+- The zip excludes `data/` (the 2.9 MB core dictionary). On install the plugin
+  copies `data/` from the active bundle or the APK assets into the staged
+  bundle, which keeps an update around 705 KB instead of 3.6 MB. Core data
+  changes therefore still need an APK release.
 - `MainActivity.prepareWebBundle()` runs before Capacitor loads the WebView:
   it resets state after an APK update, and rolls back a staged bundle that
   failed to call `markHealthy` on the previous launch (two failed boots move
@@ -46,8 +52,12 @@ when a new APK is installed.
 - `src/lib/ota-config.ts`: manifest URL, bundle host, key id and the public key.
 - `src/App.tsx`: calls `markWebBundleHealthy()` after boot and auto-checks 2.5 s
   later.
-- Settings → App updates: shows app/interface versions, lets the user check
-  now, restart to apply a staged bundle, or return to the built-in version.
+- Settings → App updates: shows app/interface versions, toggles auto-update
+  and Wi-Fi-only downloads (auto is throttled to 12 h and checks connectivity
+  through the native plugin), lets the user check now, restart to apply a
+  staged bundle, or return to the built-in version.
+- F-Droid installs are detected by installer package and skip the updater
+  entirely; F-Droid handles their updates.
 
 ## Signing key
 
@@ -80,9 +90,11 @@ old key until they are updated.
 
 - Only web assets update this way. Adding or changing a native plugin, a
   permission, or `minBridge` requires an APK release (tag `app-v*`).
-- The signature is verified in the web layer before calling native `stage`;
-  native re-checks host allowlist, size, SHA-256 and zip paths. Moving
-  signature verification into the Java plugin is a worthwhile hardening step.
+- Signature, host allowlist, size, SHA-256 and zip paths are all checked in
+  native code. The web layer verifies the manifest too so it can report a
+  clear status before invoking native.
 - Play policy restricts downloading executable code; this mechanism ships
-  interpreted web assets only. F-Droid builds may want the updater disabled in
-  a future flavor.
+  interpreted web assets only.
+- Background downloads run while the app is open. Moving staging to
+  WorkManager (so a download can finish after the Activity dies) is the next
+  step if needed.

@@ -22,7 +22,11 @@ import {
   checkForWebUpdate,
   getWebBundleState,
   isOtaSupported,
+  loadOtaAuto,
+  loadOtaWifiOnly,
   resetToBundledWeb,
+  saveOtaAuto,
+  saveOtaWifiOnly,
   type OtaCheckResult,
   type WebBundleState,
 } from "../lib/web-update";
@@ -49,6 +53,8 @@ export function SettingsView({
   const [otaBusy, setOtaBusy] = useState(false);
   const [otaMessage, setOtaMessage] = useState<string | null>(null);
   const [otaError, setOtaError] = useState(false);
+  const [otaAuto, setOtaAuto] = useState(() => loadOtaAuto());
+  const [otaWifiOnly, setOtaWifiOnly] = useState(() => loadOtaWifiOnly());
 
   useEffect(() => {
     if (!otaSupported) return;
@@ -241,7 +247,7 @@ export function SettingsView({
         </button>
       </section>
 
-      {otaSupported && (
+      {otaSupported && bundle && !bundle.disabled && (
         <section className="settings-card">
           <div className="settings-card-head">
             <div>
@@ -249,13 +255,35 @@ export function SettingsView({
               <p>{t("settings.updatesBody")}</p>
             </div>
           </div>
-          {bundle && (
-            <p className="settings-hint">
-              {t("settings.updatesVersion", {
-                version: __APP_VERSION__,
-                web: bundle.activeId || bundle.bundledId,
-              })}
-            </p>
+          <p className="settings-hint">
+            {t("settings.updatesVersion", {
+              version: __APP_VERSION__,
+              web: bundle.activeId || bundle.bundledId,
+            })}
+          </p>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={otaAuto}
+              onChange={(event) => {
+                setOtaAuto(event.target.checked);
+                saveOtaAuto(event.target.checked);
+              }}
+            />
+            <span>{t("settings.updatesAuto")}</span>
+          </label>
+          {otaAuto && (
+            <label className="settings-toggle">
+              <input
+                type="checkbox"
+                checked={otaWifiOnly}
+                onChange={(event) => {
+                  setOtaWifiOnly(event.target.checked);
+                  saveOtaWifiOnly(event.target.checked);
+                }}
+              />
+              <span>{t("settings.updatesWifiOnly")}</span>
+            </label>
           )}
           {otaMessage && (
             <p
