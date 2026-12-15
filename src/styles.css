@@ -6870,3 +6870,16 @@ body {
 .setup-header .language-switcher-compact .language-select {
   min-height: 44px;
 }
+
+/* Settings: web bundle update controls. */
+.ota-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.ota-actions .button {
+  margin-top: 0;
+}

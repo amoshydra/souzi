@@ -17,3 +17,5 @@ android/.kotlin/
 /build
 **/.secrets
 __pycache__/
+dist-android
+ota-out

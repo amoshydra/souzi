@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Monitor, Moon, Sun } from "lucide-react";
 import type { Theme } from "../types";
@@ -17,6 +17,15 @@ import {
 import { AiInsightsCard } from "./AiInsightsCard";
 import { AiProviderCard } from "./AiProviderCard";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import {
+  applyPendingWebUpdate,
+  checkForWebUpdate,
+  getWebBundleState,
+  isOtaSupported,
+  resetToBundledWeb,
+  type OtaCheckResult,
+  type WebBundleState,
+} from "../lib/web-update";
 
 export function SettingsView({
   theme,
@@ -35,6 +44,78 @@ export function SettingsView({
   useDocumentTitle(t("settings.title"));
   const [scale, setScale] = useState(() => loadUiScale());
   const [allowCleartext, setAllowCleartext] = useState(() => loadAllowCleartext());
+  const [otaSupported] = useState(() => isOtaSupported());
+  const [bundle, setBundle] = useState<WebBundleState | null>(null);
+  const [otaBusy, setOtaBusy] = useState(false);
+  const [otaMessage, setOtaMessage] = useState<string | null>(null);
+  const [otaError, setOtaError] = useState(false);
+
+  useEffect(() => {
+    if (!otaSupported) return;
+    void getWebBundleState().then(setBundle);
+  }, [otaSupported]);
+
+  const pendingReady = Boolean(
+    bundle?.pendingId &&
+      bundle.activeId &&
+      bundle.pendingId === bundle.activeId,
+  );
+
+  const handleCheckUpdates = async () => {
+    setOtaBusy(true);
+    setOtaError(false);
+    setOtaMessage(t("settings.updatesChecking"));
+    const result: OtaCheckResult = await checkForWebUpdate({ download: true });
+    setOtaBusy(false);
+    if (result.status === "unsupported") {
+      setOtaMessage(null);
+      return;
+    }
+    if ("state" in result) setBundle(result.state);
+    switch (result.status) {
+      case "up-to-date":
+        setOtaMessage(t("settings.updatesUpToDate"));
+        break;
+      case "ready":
+        setOtaMessage(t("settings.updatesReady"));
+        break;
+      case "needs-app-update":
+        setOtaMessage(t("settings.updatesAppNeeded"));
+        break;
+      case "rolled-back":
+        setOtaMessage(t("settings.updatesRolledBack"));
+        break;
+      case "available":
+        setOtaMessage(t("settings.updatesUpToDate"));
+        break;
+      case "error":
+        setOtaError(true);
+        setOtaMessage(t("settings.updatesError"));
+        break;
+    }
+  };
+
+  const handleRestartUpdate = async () => {
+    setOtaBusy(true);
+    try {
+      await applyPendingWebUpdate();
+    } catch {
+      setOtaBusy(false);
+      setOtaError(true);
+      setOtaMessage(t("settings.updatesError"));
+    }
+  };
+
+  const handleResetBundle = async () => {
+    setOtaBusy(true);
+    try {
+      await resetToBundledWeb();
+    } catch {
+      setOtaBusy(false);
+      setOtaError(true);
+      setOtaMessage(t("settings.updatesError"));
+    }
+  };
 
   return (
     <div className="page settings-page">
@@ -159,6 +240,66 @@ export function SettingsView({
           {t("settings.open")}
         </button>
       </section>
+
+      {otaSupported && (
+        <section className="settings-card">
+          <div className="settings-card-head">
+            <div>
+              <h2>{t("settings.updatesTitle")}</h2>
+              <p>{t("settings.updatesBody")}</p>
+            </div>
+          </div>
+          {bundle && (
+            <p className="settings-hint">
+              {t("settings.updatesVersion", {
+                version: __APP_VERSION__,
+                web: bundle.activeId || bundle.bundledId,
+              })}
+            </p>
+          )}
+          {otaMessage && (
+            <p
+              className={otaError ? "settings-pending" : "settings-hint"}
+              role="status"
+            >
+              {otaMessage}
+            </p>
+          )}
+          <div className="ota-actions">
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              disabled={otaBusy}
+              onClick={() => void handleCheckUpdates()}
+            >
+              {otaBusy ? t("settings.updatesChecking") : t("settings.updatesCheck")}
+            </button>
+            {pendingReady && (
+              <button
+                type="button"
+                className="button button-primary button-small"
+                disabled={otaBusy}
+                onClick={() => void handleRestartUpdate()}
+              >
+                {t("settings.updatesRestart")}
+              </button>
+            )}
+          </div>
+          {bundle?.activeId && (
+            <>
+              <button
+                type="button"
+                className="text-action"
+                disabled={otaBusy}
+                onClick={() => void handleResetBundle()}
+              >
+                {t("settings.updatesReset")}
+              </button>
+              <p className="settings-hint">{t("settings.updatesResetHint")}</p>
+            </>
+          )}
+        </section>
+      )}
 
       <AiProviderCard />
 

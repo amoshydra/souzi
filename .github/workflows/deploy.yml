@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build-web:
     runs-on: ubuntu-latest
+    outputs:
+      ota: ${{ steps.ota.outputs.published }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,6 +49,34 @@ jobs:
           path: dist-pages
           retention-days: 30
 
+      - name: Build Android web bundle
+        run: |
+          WEB_BUNDLE_ID="web-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" \
+          WEB_GIT_SHA="${GITHUB_SHA}" \
+          WEB_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          VITE_OUT_DIR=dist-android pnpm build
+
+      - name: Sign and package web update
+        id: ota
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+        run: |
+          if [ -z "$OTA_SIGNING_KEY" ]; then
+            echo "OTA_SIGNING_KEY is not set; skipping the web update bundle."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node scripts/publish-web-bundle.mjs --dist dist-android --out ota-out
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload web update bundle
+        if: steps.ota.outputs.published == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-bundle
+          path: ota-out
+          retention-days: 30
+
   deploy-pages:
     needs: build-web
     runs-on: ubuntu-latest
@@ -59,6 +89,13 @@ jobs:
         with:
           name: web-site
           path: dist-pages
+
+      - name: Download web update bundle
+        if: needs.build-web.outputs.ota == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ota-bundle
+          path: ota-out
 
       - name: Deploy to gh-pages (preserve dictionary packs)
         run: |
@@ -73,13 +110,25 @@ jobs:
           # previously published dictionary packs only — nothing else.
           if git ls-remote --exit-code origin gh-pages >/dev/null 2>&1; then
             git fetch --quiet origin gh-pages
-            if git cat-file -e "origin/gh-pages:ecdict" 2>/dev/null; then
-              git archive "origin/gh-pages" ecdict | tar -x -C "$site_dir"
-            fi
+            for dir in ecdict android; do
+              if git cat-file -e "origin/gh-pages:$dir" 2>/dev/null; then
+                git archive "origin/gh-pages" "$dir" | tar -x -C "$site_dir"
+              fi
+            done
           fi
 
           # Copy just the freshly built web assets in.
           cp -a dist-pages/. "$site_dir"/
+
+          # Add the signed Android web bundle, keeping the five newest.
+          if [ -f ota-out/latest.json ]; then
+            mkdir -p "$site_dir/android/bundles"
+            cp -a ota-out/bundles/. "$site_dir/android/bundles/"
+            cp ota-out/latest.json "$site_dir/android/latest.json"
+            ls -1 "$site_dir/android/bundles" | sort -V | head -n -5 | while read -r old; do
+              rm -f "$site_dir/android/bundles/$old"
+            done
+          fi
 
           # Build the commit without ever checking out gh-pages in this
           # working tree (avoids conflicts with the main source tree).
@@ -90,7 +139,13 @@ jobs:
           tree=$(git write-tree)
           commit=$(git commit-tree "$tree" -m "deploy web app")
           git update-ref refs/heads/gh-pages "$commit"
-          git push --force origin refs/heads/gh-pages:gh-pages
+          for attempt in 1 2 3; do
+            if git push --force origin refs/heads/gh-pages:gh-pages; then
+              break
+            fi
+            if [ "$attempt" = "3" ]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
 
   build-apk:
     if: startsWith(github.ref, 'refs/tags/app-v')
@@ -131,7 +186,11 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build web assets (root base for Capacitor)
-        run: pnpm build
+        run: |
+          WEB_BUNDLE_ID="web-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" \
+          WEB_GIT_SHA="${GITHUB_SHA}" \
+          WEB_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          pnpm build
 
       - name: Sync Capacitor
         run: pnpm exec cap sync android

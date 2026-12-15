@@ -1,7 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { DB_VERSION } from "./src/lib/db-version";
+import { OTA_BRIDGE_VERSION } from "./src/lib/ota-config";
 
 const pkg = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
@@ -11,12 +14,44 @@ const pkg = JSON.parse(
 // The GitHub Pages build sets VITE_BASE_PATH=/souzi/.
 const base = process.env.VITE_BASE_PATH || "/";
 
+function gitShortSha(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .toString()
+      .trim();
+  } catch {
+    return "dev";
+  }
+}
+
 export default defineConfig({
   base,
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   plugins: [
+    {
+      name: "emit-web-bundle",
+      generateBundle() {
+        const sha = process.env.WEB_GIT_SHA || gitShortSha();
+        const info = {
+          schema: 1,
+          bundleId: process.env.WEB_BUNDLE_ID || `dev-${sha}`,
+          version: pkg.version,
+          gitSha: sha,
+          builtAt: process.env.WEB_BUILT_AT || new Date().toISOString(),
+          minBridge: OTA_BRIDGE_VERSION,
+          dbVersion: DB_VERSION,
+        };
+        this.emitFile({
+          type: "asset",
+          fileName: "web-bundle.json",
+          source: JSON.stringify(info, null, 2),
+        });
+      },
+    },
     react(),
     VitePWA({
       registerType: "autoUpdate",

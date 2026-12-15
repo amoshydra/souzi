@@ -64,6 +64,10 @@ import {
   type Route,
   type Tab,
 } from "./lib/navigation";
+import {
+  autoCheckForWebUpdate,
+  markWebBundleHealthy,
+} from "./lib/web-update";
 
 const EntryView = lazy(() =>
   import("./components/EntryView").then((module) => ({
@@ -411,6 +415,17 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    // Tell the native shell this bundle booted, then check for a newer one
+    // in the background without blocking first paint.
+    markWebBundleHealthy();
+    const timer = window.setTimeout(() => {
+      void autoCheckForWebUpdate();
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;

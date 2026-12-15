@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  isValidOtaManifest,
+  manifestSigningPayload,
+  verifyOtaManifest,
+  type OtaManifest,
+} from "../lib/web-update";
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+async function makeSignedManifest(): Promise<{
+  manifest: OtaManifest;
+  publicKeySpkiB64: string;
+}> {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const publicKeySpkiB64 = toBase64(
+    new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey)),
+  );
+  const unsigned = {
+    schema: 1,
+    bundleId: "web-123-abc1234",
+    version: "0.3.14",
+    gitSha: "abc1234",
+    builtAt: "2026-12-15T00:00:00Z",
+    minBridge: 1,
+    minNativeVersionCode: 0,
+    dbVersion: 9,
+    url: "https://amoshydra.github.io/souzi/android/bundles/web-123-abc1234.zip",
+    bytes: 1234,
+    sha256: "a".repeat(64),
+    keyId: "ota-1",
+  };
+  const signature = toBase64(
+    new Uint8Array(
+      await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        pair.privateKey,
+        new TextEncoder().encode(manifestSigningPayload(unsigned)),
+      ),
+    ),
+  );
+  return {
+    manifest: { ...unsigned, signature },
+    publicKeySpkiB64,
+  };
+}
+
+describe("OTA manifest", () => {
+  it("verifies a correctly signed manifest", async () => {
+    const { manifest, publicKeySpkiB64 } = await makeSignedManifest();
+    expect(isValidOtaManifest(manifest)).toBe(true);
+    await expect(
+      verifyOtaManifest(manifest, publicKeySpkiB64),
+    ).resolves.toBe(true);
+  });
+
+  it("rejects a manifest tampered after signing", async () => {
+    const { manifest, publicKeySpkiB64 } = await makeSignedManifest();
+    const tampered = { ...manifest, bytes: manifest.bytes + 1 };
+    await expect(
+      verifyOtaManifest(tampered, publicKeySpkiB64),
+    ).resolves.toBe(false);
+  });
+
+  it("rejects an unknown signing key id", async () => {
+    const { manifest, publicKeySpkiB64 } = await makeSignedManifest();
+    await expect(
+      verifyOtaManifest({ ...manifest, keyId: "ota-9" }, publicKeySpkiB64),
+    ).resolves.toBe(false);
+  });
+
+  it("rejects bundles from another host", async () => {
+    const { manifest } = await makeSignedManifest();
+    expect(
+      isValidOtaManifest({
+        ...manifest,
+        url: "https://example.com/bundle.zip",
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects non-zip and malformed checksum values", async () => {
+    const { manifest } = await makeSignedManifest();
+    expect(
+      isValidOtaManifest({
+        ...manifest,
+        url: "https://amoshydra.github.io/souzi/android/bundles/x.txt",
+      }),
+    ).toBe(false);
+    expect(isValidOtaManifest({ ...manifest, sha256: "xyz" })).toBe(false);
+    expect(isValidOtaManifest({ ...manifest, schema: 2 })).toBe(false);
+  });
+});

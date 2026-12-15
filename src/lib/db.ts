@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { DB_VERSION } from "./db-version";
 import type {
   DictionaryMeta,
   EnglishCoreMeta,
@@ -114,7 +115,6 @@ interface SouziDB extends DBSchema {
 }
 
 const DB_NAME = "souzi";
-const DB_VERSION = 9;
 
 let dbPromise: Promise<IDBPDatabase<SouziDB>> | null = null;
 let cachedIndex: SearchIndex | null = null;
