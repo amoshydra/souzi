@@ -40,6 +40,7 @@ jobs:
       - name: Test and build web assets for GitHub Pages
         run: |
           pnpm test
+          node scripts/check-ota-config.mjs
           VITE_BASE_PATH=/souzi/ VITE_OUT_DIR=dist-pages pnpm build
 
       - name: Upload Pages site
@@ -123,14 +124,19 @@ jobs:
           # Copy just the freshly built web assets in.
           cp -a dist-pages/. "$site_dir"/
 
-          # Add the signed Android web bundle, keeping the five newest.
+          # Add the signed Android web bundle and keep the current one plus
+          # the four most recently written older bundles.
           if [ -f ota-out/latest.json ]; then
             mkdir -p "$site_dir/android/bundles"
             cp -a ota-out/bundles/. "$site_dir/android/bundles/"
             cp ota-out/latest.json "$site_dir/android/latest.json"
-            ls -1 "$site_dir/android/bundles" | sort -V | head -n -5 | while read -r old; do
-              rm -f "$site_dir/android/bundles/$old"
-            done
+            current="$(python3 -c 'import json; print(json.load(open("ota-out/latest.json"))["bundleId"])').zip"
+            (
+              cd "$site_dir/android/bundles"
+              ls -1t | { grep -vxF "$current" || true; } | tail -n +5 | while read -r old; do
+                rm -f "$old"
+              done
+            )
           fi
 
           # Build the commit without ever checking out gh-pages in this

@@ -135,6 +135,7 @@ export function SettingsView({
     setOtaBusy(true);
     try {
       await resetToBundledWeb();
+      setOtaBusy(false);
     } catch {
       setOtaBusy(false);
       setOtaError(true);
@@ -332,7 +333,7 @@ export function SettingsView({
               </button>
             )}
           </div>
-          {bundle.activeId && !pendingReady && (
+          {bundle.activeId && (
             <>
               <button
                 type="button"

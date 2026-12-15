@@ -149,6 +149,14 @@ describe("OTA decisions", () => {
     expect(
       evaluateOtaManifest(manifest, state({ bundledBuiltAt: "2026-12-20T00:00:00Z" })),
     ).toBe("up-to-date");
+    // A newer APK with a newer DB version must not call an older manifest
+    // "needs app update".
+    expect(
+      evaluateOtaManifest(
+        { ...manifest, dbVersion: 8 },
+        state({ bundledDbVersion: 10, bundledBuiltAt: "2026-12-20T00:00:00Z" }),
+      ),
+    ).toBe("up-to-date");
   });
 
   it("respects failed ids, pending bundles and the active bundle", async () => {

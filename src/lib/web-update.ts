@@ -314,6 +314,12 @@ export function evaluateOtaManifest(
 ): OtaDecision {
   if (state.failedIds.includes(manifest.bundleId)) return "rolled-back";
   if (isPendingReady(state)) return "ready";
+  const currentId = state.activeId || state.bundledId;
+  if (manifest.bundleId === currentId) return "up-to-date";
+  const currentBuiltAt = state.activeId
+    ? state.activeBuiltAt
+    : state.bundledBuiltAt;
+  if (isOlderManifest(manifest, currentBuiltAt)) return "up-to-date";
   if (
     manifest.dbVersion !== state.bundledDbVersion ||
     manifest.minBridge > state.bridgeVersion ||
@@ -322,12 +328,6 @@ export function evaluateOtaManifest(
   ) {
     return "needs-app-update";
   }
-  const currentId = state.activeId || state.bundledId;
-  if (manifest.bundleId === currentId) return "up-to-date";
-  const currentBuiltAt = state.activeId
-    ? state.activeBuiltAt
-    : state.bundledBuiltAt;
-  if (isOlderManifest(manifest, currentBuiltAt)) return "up-to-date";
   return "available";
 }
 
@@ -357,6 +357,16 @@ async function runCheck(options?: {
     const manifest =
       options?.manifest ??
       (await fetchOtaManifest(options?.endpoint, options?.publicKeySpkiB64));
+    if (
+      options?.manifest &&
+      (!isValidOtaManifest(manifest) ||
+        !(await verifyOtaManifest(
+          manifest,
+          options.publicKeySpkiB64 ?? OTA_PUBLIC_KEY_SPKI_B64,
+        )))
+    ) {
+      throw new Error("manifest signature is invalid");
+    }
 
     const decision = evaluateOtaManifest(manifest, state);
     if (decision === "rolled-back") {
@@ -416,7 +426,9 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
     if (state.disabled) return null;
     if (loadOtaWifiOnly()) {
       const network = await WebBundle.getNetworkStatus().catch(() => null);
-      if (!network || !network.online || !network.wifi) return null;
+      if (!network || !network.online || !network.wifi || network.metered) {
+        return null;
+      }
     }
     const last = Number(localStorage.getItem(CHECKED_AT_KEY) ?? 0);
     if (Number.isFinite(last) && Date.now() - last < OTA_CHECK_INTERVAL_MS) {

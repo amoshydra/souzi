@@ -41,10 +41,11 @@ when a new APK is installed.
   schema, bridge/app compatibility, `dbVersion`, bundle-id format and the
   failed-id blocklist; `activate` re-validates the staged bundle manifest.
   The web layer repeats the checks for clear UI status and downgrade guard.
-- The zip excludes `data/` (the 2.9 MB core dictionary). On install the plugin
-  copies `data/` from the active bundle or the APK assets into the staged
-  bundle, which keeps an update around 705 KB instead of 3.6 MB. Core data
-  changes therefore still need an APK release.
+- The zip excludes only `data/ecdict-core.json.gz` (the 2.9 MB core
+  dictionary). On install the plugin copies that one file from the active
+  bundle or the APK assets into the staged bundle, keeping updates around
+  705 KB instead of 3.6 MB. Other `data/` files ship over the air; changes to
+  the core dictionary itself still need an APK release.
 - `dbVersion` must equal the APK baseline's `DB_VERSION`. OTA bundles cannot
   raise the IndexedDB schema, so rolling back or resetting can never hit
   `VersionError`. Schema changes ship with a new APK.
@@ -57,6 +58,16 @@ when a new APK is installed.
   `versionCode` or `versionName` changes (matching Capacitor's own reset).
 - Reset blocklists the discarded bundle id, so the same build is not
   immediately reinstalled; a newer manifest id resumes updates.
+- A reload activation counts as the first boot attempt, so a broken
+  "Restart now" bundle rolls back on the next launch instead of being retried
+  twice.
+- Manifest compatibility is evaluated only for newer bundles, so a newer APK
+  never reports an older `latest.json` as "needs a newer app".
+- Paths read from state prefs are checked to be inside `web-bundles` before
+  they are read or deleted; an APK update clears old bundle directories while
+  keeping the failed-id blocklist.
+- The Pages deploy always keeps the bundle referenced by `latest.json` and
+  prunes older ones by modification time, not by name.
 - The download/unzip is skipped from the auto-check throttle only; failed
   auto-checks retry on the next launch. Manifest fetches time out after 15 s.
 - Fixed: unpublishable configuration now fails at build time.
@@ -104,10 +115,16 @@ base64 -w0 ~/.config/souzi/ota-signing-key.pem
 If the secret is missing, the workflow skips the web bundle publish and keeps
 deploying the Pages site.
 
-To rotate: generate a new P-256 pair, update `OTA_PUBLIC_KEY_SPKI_B64` and
-`OTA_KEY_ID` in the app, ship an APK with the new public key, then update the
-secret and `OTA_KEY_ID` env for the publish script. Old APKs keep trusting the
-old key until they are updated.
+To rotate: generate a new P-256 pair, update the same values in all three
+places:
+- `src/lib/ota-config.ts` (`OTA_PUBLIC_KEY_SPKI_B64`, `OTA_KEY_ID`)
+- `WebBundlePlugin.java` (`OTA_PUBLIC_KEY_SPKI_B64`, `OTA_KEY_ID`)
+- `scripts/publish-web-bundle.mjs` (`PINNED_PUBLIC_KEY_SPKI_B64`, `OTA_KEY_ID`)
+
+Then ship an APK with the new public key before updating the `OTA_SIGNING_KEY`
+secret and publishing. `pnpm check:ota` (also run in CI) fails if the three
+copies or the bridge version constants drift. Old APKs keep trusting the old
+key until they are updated.
 
 ## Limits
 

@@ -393,11 +393,13 @@ public class WebBundlePlugin extends Plugin {
             Network network = cm == null ? null : cm.getActiveNetwork();
             NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
             boolean online = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            boolean notMetered = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
             boolean wifi = caps != null && (
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && notMetered)
             );
-            boolean metered = caps != null && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+            boolean metered = caps != null && !notMetered;
             result.put("online", online);
             result.put("wifi", wifi);
             result.put("metered", metered);
@@ -436,7 +438,7 @@ public class WebBundlePlugin extends Plugin {
                 staging = new File(bundlesDir(), bundleId + "." + UUID.randomUUID() + ".staging");
                 staging.mkdirs();
                 unzip(zip, staging);
-                copyDataIntoBundle(staging);
+                ensureCoreData(staging);
                 if (!new File(staging, "index.html").isFile()) {
                     call.reject("Bundle has no index.html", "INVALID_BUNDLE");
                     return;
@@ -475,54 +477,28 @@ public class WebBundlePlugin extends Plugin {
         }
     }
 
-    private void copyDataIntoBundle(File staging) throws IOException {
-        File destData = new File(staging, "data");
-        if (destData.isDirectory()) {
-            String[] existing = destData.list();
-            if (existing != null && existing.length > 0) return;
+    private void ensureCoreData(File staging) throws IOException {
+        File dest = new File(new File(staging, "data"), "ecdict-core.json.gz");
+        if (dest.isFile() && dest.length() > 0) return;
+        File parent = dest.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IOException("Could not create " + parent);
         }
         String activePath = state().getString("activePath", "");
         if (!activePath.isEmpty()) {
-            File activeData = new File(activePath, "data");
-            if (activeData.isDirectory()) {
-                copyDirectory(activeData, destData);
+            File activeCore = new File(new File(activePath, "data"), "ecdict-core.json.gz");
+            if (activeCore.isFile() && activeCore.length() > 0) {
+                try (InputStream in = new BufferedInputStream(new FileInputStream(activeCore));
+                     OutputStream out = new BufferedOutputStream(new FileOutputStream(dest))) {
+                    copyStream(in, out);
+                }
                 return;
             }
         }
-        copyAssetDirectory("public/data", destData);
-    }
-
-    private void copyDirectory(File src, File dest) throws IOException {
-        if (!dest.exists() && !dest.mkdirs()) throw new IOException("Could not create " + dest);
-        File[] children = src.listFiles();
-        if (children == null) return;
-        for (File child : children) {
-            File target = new File(dest, child.getName());
-            if (child.isDirectory()) {
-                copyDirectory(child, target);
-            } else {
-                try (InputStream in = new BufferedInputStream(new FileInputStream(child));
-                     OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
-                    copyStream(in, out);
-                }
-            }
-        }
-    }
-
-    private void copyAssetDirectory(String assetPath, File dest) throws IOException {
-        String[] children = getContext().getAssets().list(assetPath);
-        if (children == null || children.length == 0) {
-            File parent = dest.getParentFile();
-            if (parent != null && !parent.exists()) parent.mkdirs();
-            try (InputStream in = new BufferedInputStream(getContext().getAssets().open(assetPath));
-                 OutputStream out = new BufferedOutputStream(new FileOutputStream(dest))) {
-                copyStream(in, out);
-            }
-            return;
-        }
-        if (!dest.exists() && !dest.mkdirs()) throw new IOException("Could not create " + dest);
-        for (String child : children) {
-            copyAssetDirectory(assetPath + "/" + child, new File(dest, child));
+        try (InputStream in = new BufferedInputStream(
+                 getContext().getAssets().open("public/data/ecdict-core.json.gz"));
+             OutputStream out = new BufferedOutputStream(new FileOutputStream(dest))) {
+            copyStream(in, out);
         }
     }
 
@@ -549,11 +525,15 @@ public class WebBundlePlugin extends Plugin {
             throw new IOException("redirected to a disallowed host");
         }
         long total = 0;
+        long deadline = System.currentTimeMillis() + 120_000L;
         try (InputStream in = new BufferedInputStream(connection.getInputStream());
              OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
             byte[] buffer = new byte[16384];
             int read;
             while ((read = in.read(buffer)) != -1) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw new IOException("download timed out");
+                }
                 total += read;
                 if (total > MAX_DOWNLOAD_BYTES || total > expectedBytes + 1) {
                     throw new IOException("bundle is larger than declared");
@@ -676,7 +656,9 @@ public class WebBundlePlugin extends Plugin {
             editor.putString("activeId", bundleId);
             editor.putString("activePath", dir.getAbsolutePath());
             editor.putString("pendingId", bundleId);
-            editor.putInt("pendingAttempts", 0);
+            // A reload is already the first boot attempt of the new bundle;
+            // a staged-only activation gets its attempt on the next launch.
+            editor.putInt("pendingAttempts", reload ? 1 : 0);
             editor.apply();
             setPersistedServerPath(dir.getAbsolutePath());
 

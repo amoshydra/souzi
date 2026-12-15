@@ -62,11 +62,14 @@ public class MainActivity extends BridgeActivity {
             state.getLong("lastVersionCode", -1L) != versionCode ||
             !versionName.equals(state.getString("lastVersionName", ""));
         if (newBinary) {
+            String failed = state.getString("failedIds", "");
             editor.clear();
             editor.putLong("lastVersionCode", versionCode);
             editor.putString("lastVersionName", versionName);
+            if (!failed.isEmpty()) editor.putString("failedIds", failed);
             editor.apply();
             webView.edit().remove(SERVER_PATH_KEY).apply();
+            deleteRecursive(bundlesDir());
             return;
         }
 
@@ -77,7 +80,7 @@ public class MainActivity extends BridgeActivity {
         String pendingId = state.getString("pendingId", "");
 
         if (!activeId.isEmpty() && !isUsableBundle(activePath, activeId)) {
-            deleteRecursive(activePath);
+            if (isSafeBundlePath(activePath)) deleteRecursive(activePath);
             editor
                 .remove("activeId")
                 .remove("activePath")
@@ -85,6 +88,7 @@ public class MainActivity extends BridgeActivity {
                 .putInt("pendingAttempts", 0);
             activeId = "";
             activePath = "";
+            pendingId = "";
             if (!previousId.isEmpty() && isUsableBundle(previousPath, previousId)) {
                 editor.putString("activeId", previousId).putString("activePath", previousPath);
                 activeId = previousId;
@@ -92,7 +96,7 @@ public class MainActivity extends BridgeActivity {
                 previousId = "";
                 previousPath = "";
             }
-            editor.remove("previousId").remove("previousPath");
+            editor.remove("previousId").remove("previousPath").apply();
         }
 
         if (!activeId.isEmpty() && activeId.equals(pendingId)) {
@@ -103,7 +107,7 @@ public class MainActivity extends BridgeActivity {
                 // or the APK baseline.
                 addFailed(editor, activeId);
                 editor.remove("pendingId").remove("pendingAttempts");
-                deleteRecursive(activePath);
+                if (isSafeBundlePath(activePath)) deleteRecursive(activePath);
                 if (!previousPath.isEmpty() && isUsableBundle(previousPath, previousId)) {
                     editor.putString("activeId", previousId).putString("activePath", previousPath);
                     activePath = previousPath;
@@ -125,6 +129,20 @@ public class MainActivity extends BridgeActivity {
             webViewEditor.putString(SERVER_PATH_KEY, activePath);
         }
         webViewEditor.apply();
+    }
+
+    private File bundlesDir() {
+        return new File(getNoBackupFilesDir(), "web-bundles");
+    }
+
+    private boolean isSafeBundlePath(String path) {
+        if (path == null || path.isEmpty()) return false;
+        try {
+            File parent = new File(path).getCanonicalFile().getParentFile();
+            return parent != null && parent.equals(bundlesDir().getCanonicalFile());
+        } catch (IOException ex) {
+            return false;
+        }
     }
 
     private void addFailed(SharedPreferences.Editor editor, String id) {
@@ -170,6 +188,7 @@ public class MainActivity extends BridgeActivity {
         if (path == null || path.isEmpty() || expectedId == null || expectedId.isEmpty()) {
             return false;
         }
+        if (!isSafeBundlePath(path)) return false;
         File dir = new File(path);
         if (!new File(dir, "index.html").isFile()) return false;
         File manifestFile = new File(dir, "web-bundle.json");
