@@ -55,6 +55,7 @@ export default defineConfig({
           gitSha: sha,
           builtAt: process.env.WEB_BUILT_AT || gitCommitTime(),
           minBridge: OTA_BRIDGE_VERSION,
+          minNativeVersionCode: Number(process.env.WEB_MIN_NATIVE_VERSION_CODE || 0),
           dbVersion: DB_VERSION,
         };
         this.emitFile({

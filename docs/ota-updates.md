@@ -38,14 +38,18 @@ when a new APK is installed.
 - `WebBundlePlugin.java`: `getState`, `stage`, `activate`, `markHealthy`,
   `reset`, `clearFailed`, `getNetworkStatus`.
 - `stage` verifies the ECDSA P-256 manifest signature in Java and enforces
-  schema, bridge/app compatibility, `dbVersion`, bundle-id format and the
-  failed-id blocklist; `activate` re-validates the staged bundle manifest.
-  The web layer repeats the checks for clear UI status and downgrade guard.
-- The zip excludes only `data/ecdict-core.json.gz` (the 2.9 MB core
-  dictionary). On install the plugin copies that one file from the active
-  bundle or the APK assets into the staged bundle, keeping updates around
-  705 KB instead of 3.6 MB. Other `data/` files ship over the air; changes to
-  the core dictionary itself still need an APK release.
+  schema, bridge/app compatibility, `dbVersion`, bundle-id format, required
+  fields, the Pages bundle URL shape and the failed-id blocklist (re-checked
+  under the staging lock); `activate` re-validates the staged bundle manifest
+  including `minNativeVersionCode`. The web layer repeats the checks for clear
+  UI status and a downgrade guard; an older blocklisted manifest reports
+  up-to-date instead of rolled-back.
+- The zip excludes only the core dictionary file (`data/ecdict-core.json.gz`
+  or `.json`). On install the plugin copies the core dictionary from the
+  active bundle or from the APK asset (`public/data/ecdict-core.json`; Android
+  decompresses `.gz` assets and strips the suffix) into the staged bundle.
+  Other `data/` files ship over the air; changes to the core dictionary itself
+  still need an APK release.
 - `dbVersion` must equal the APK baseline's `DB_VERSION`. OTA bundles cannot
   raise the IndexedDB schema, so rolling back or resetting can never hit
   `VersionError`. Schema changes ship with a new APK.
@@ -66,15 +70,18 @@ when a new APK is installed.
 - Paths read from state prefs are checked to be inside `web-bundles` before
   they are read or deleted; an APK update clears old bundle directories while
   keeping the failed-id blocklist.
-- The Pages deploy always keeps the bundle referenced by `latest.json` and
-  prunes older ones by modification time, not by name.
+- The Pages deploy keeps the bundle referenced by `latest.json` plus four
+  previous bundles using an explicit `android/index.json` publish-order list;
+  it no longer relies on filename sorting or restored file mtimes.
 - The download/unzip is skipped from the auto-check throttle only; failed
   auto-checks retry on the next launch. Manifest fetches time out after 15 s.
 - Fixed: unpublishable configuration now fails at build time.
 - `MainActivity.prepareWebBundle()` runs before Capacitor loads the WebView:
-  it resets state after an APK update, and rolls back a staged bundle that
-  failed to call `markHealthy` on its first boot (the next launch reverts and
-  moves it to `failedIds`, which the JS check respects).
+  it resets state after an APK update and deletes old bundle directories, and
+  rolls back a staged bundle that failed to call `markHealthy` on its first
+  boot (the next launch reverts and moves it to `failedIds`, which the JS
+  check respects). Boot-critical state transitions use synchronous `commit()`
+  so a process crash cannot lose the attempt counter.
 - Bundles keep one previous copy for rollback; older copies are pruned after a
   healthy boot.
 
@@ -86,12 +93,16 @@ when a new APK is installed.
 - `src/lib/ota-config.ts`: manifest URL, bundle host, key id and the public key.
 - `src/App.tsx`: calls `markWebBundleHealthy()` after boot and auto-checks 2.5 s
   later.
+- `markWebBundleHealthy()` fires as soon as the app shell mounts, not after
+  dictionary initialization, so slow data loading or an init failure cannot
+  trigger a false rollback.
 - Settings → App updates: shows app/interface versions, toggles auto-update
-  and Wi-Fi-only downloads (auto is throttled to 12 h and checks connectivity
-  through the native plugin), lets the user check now, restart to apply a
-  staged bundle, or return to the built-in version.
-- F-Droid installs are detected by installer package and skip the updater
-  entirely; F-Droid handles their updates.
+  and Wi-Fi-only downloads (auto is throttled to 12 h, checks connectivity
+  through the native plugin, treats metered Wi-Fi as not allowed, and only
+  suppresses retries after `up-to-date`/`ready`), lets the user check now,
+  restart to apply a staged bundle, or return to the built-in version.
+- F-Droid installs (including F-Droid Basic) are detected by installer
+  package and skip the updater entirely; F-Droid handles their updates.
 
 ## Signing key
 

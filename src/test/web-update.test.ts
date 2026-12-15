@@ -167,6 +167,15 @@ describe("OTA decisions", () => {
     expect(
       evaluateOtaManifest(
         manifest,
+        state({
+          failedIds: [manifest.bundleId],
+          bundledBuiltAt: "2026-12-20T00:00:00Z",
+        }),
+      ),
+    ).toBe("up-to-date");
+    expect(
+      evaluateOtaManifest(
+        manifest,
         state({ activeId: "web-other", pendingId: "web-other" }),
       ),
     ).toBe("ready");

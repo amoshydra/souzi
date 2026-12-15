@@ -67,8 +67,8 @@ public class MainActivity extends BridgeActivity {
             editor.putLong("lastVersionCode", versionCode);
             editor.putString("lastVersionName", versionName);
             if (!failed.isEmpty()) editor.putString("failedIds", failed);
-            editor.apply();
-            webView.edit().remove(SERVER_PATH_KEY).apply();
+            editor.commit();
+            webView.edit().remove(SERVER_PATH_KEY).commit();
             deleteRecursive(bundlesDir());
             return;
         }
@@ -96,7 +96,7 @@ public class MainActivity extends BridgeActivity {
                 previousId = "";
                 previousPath = "";
             }
-            editor.remove("previousId").remove("previousPath").apply();
+            editor.remove("previousId").remove("previousPath").commit();
         }
 
         if (!activeId.isEmpty() && activeId.equals(pendingId)) {
@@ -116,9 +116,9 @@ public class MainActivity extends BridgeActivity {
                     activePath = "";
                 }
                 editor.remove("previousId").remove("previousPath");
-                editor.apply();
+                editor.commit();
             } else {
-                editor.putInt("pendingAttempts", attempts + 1).apply();
+                editor.putInt("pendingAttempts", attempts + 1).commit();
             }
         }
 
@@ -128,7 +128,7 @@ public class MainActivity extends BridgeActivity {
         } else {
             webViewEditor.putString(SERVER_PATH_KEY, activePath);
         }
-        webViewEditor.apply();
+        webViewEditor.commit();
     }
 
     private File bundlesDir() {
@@ -199,6 +199,8 @@ public class MainActivity extends BridgeActivity {
             if (manifest.optInt("schema", 0) != 1) return false;
             int minBridge = manifest.optInt("minBridge", -1);
             if (minBridge < 0 || minBridge > WebBundlePlugin.BRIDGE_VERSION) return false;
+            int minNative = manifest.optInt("minNativeVersionCode", -1);
+            if (minNative < 0 || minNative > currentVersionCode()) return false;
             return manifest.optInt("dbVersion", -1) == bundledDbVersion();
         } catch (Exception ex) {
             return false;

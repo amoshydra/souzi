@@ -40,7 +40,12 @@ function collect(dir) {
         // The bundled core dictionary ships with the APK; the native
         // installer copies just this file into each staged bundle so updates
         // stay small while other data files can still ship over the air.
-        if (rel === "data/ecdict-core.json.gz") continue;
+        if (
+          rel === "data/ecdict-core.json.gz" ||
+          rel === "data/ecdict-core.json"
+        ) {
+          continue;
+        }
         files[rel] = new Uint8Array(readFileSync(full));
       }
     }
@@ -69,8 +74,13 @@ if (!privateKey) {
 }
 
 const bundleId = process.env.WEB_BUNDLE_ID || bundleInfo.bundleId;
-if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(bundleId)) {
-  console.error(`Invalid bundle id: ${bundleId}`);
+if (
+  !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(bundleId) ||
+  bundleId !== bundleInfo.bundleId
+) {
+  console.error(
+    `Invalid bundle id or mismatch with dist/web-bundle.json: ${bundleId}`,
+  );
   process.exit(1);
 }
 
@@ -86,7 +96,9 @@ if (derivedSpki !== PINNED_PUBLIC_KEY_SPKI_B64) {
 }
 
 const minNativeVersionCode = Number(
-  process.env.OTA_MIN_NATIVE_VERSION_CODE || 0,
+  process.env.OTA_MIN_NATIVE_VERSION_CODE ??
+    bundleInfo.minNativeVersionCode ??
+    0,
 );
 if (
   !Number.isInteger(minNativeVersionCode) ||

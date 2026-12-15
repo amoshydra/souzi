@@ -124,6 +124,11 @@ public class WebBundlePlugin extends Plugin {
 
     private boolean isUsableBundle(File dir, String expectedId) {
         if (dir == null || expectedId == null || expectedId.isEmpty()) return false;
+        try {
+            if (!isInsideBundlesDir(dir)) return false;
+        } catch (IOException ex) {
+            return false;
+        }
         if (!new File(dir, "index.html").isFile()) return false;
         JSONObject manifest = readBundleManifest(dir);
         if (manifest == null) return false;
@@ -131,6 +136,8 @@ public class WebBundlePlugin extends Plugin {
         if (manifest.optInt("schema", 0) != 1) return false;
         int minBridge = manifest.optInt("minBridge", -1);
         if (minBridge < 0 || minBridge > BRIDGE_VERSION) return false;
+        int minNative = manifest.optInt("minNativeVersionCode", -1);
+        if (minNative < 0 || minNative > versionCode()) return false;
         return manifest.optInt("dbVersion", -1) == bundledDbVersion();
     }
 
@@ -149,7 +156,7 @@ public class WebBundlePlugin extends Plugin {
         } else {
             editor.putString(SERVER_PATH_KEY, path);
         }
-        editor.apply();
+        editor.commit();
     }
 
     private File bundleDir(String bundleId) {
@@ -167,7 +174,14 @@ public class WebBundlePlugin extends Plugin {
         String activeId = prefs.getString("activeId", "");
         String activePath = prefs.getString("activePath", "");
         JSONObject bundled = bundledManifest();
-        JSONObject activeManifest = activeId.isEmpty() ? null : readBundleManifest(new File(activePath));
+        boolean activePathSafe = false;
+        try {
+            activePathSafe = !activePath.isEmpty() && isInsideBundlesDir(new File(activePath));
+        } catch (IOException ignored) {
+            activePathSafe = false;
+        }
+        JSONObject activeManifest =
+            activeId.isEmpty() || !activePathSafe ? null : readBundleManifest(new File(activePath));
         JSObject result = new JSObject();
         result.put("activeId", activeId);
         result.put("activePath", activePath);
@@ -227,11 +241,17 @@ public class WebBundlePlugin extends Plugin {
         int minBridge = manifest.optInt("minBridge", -1);
         int minNative = manifest.optInt("minNativeVersionCode", -1);
         int dbVersion = manifest.optInt("dbVersion", -1);
+        String version = manifest.optString("version", "");
+        String gitSha = manifest.optString("gitSha", "");
+        String builtAt = manifest.optString("builtAt", "");
         if (
             bundleId.isEmpty() ||
             !bundleId.matches(BUNDLE_ID_PATTERN) ||
             url.isEmpty() ||
             expectedSha.isEmpty() ||
+            version.isEmpty() ||
+            gitSha.isEmpty() ||
+            builtAt.isEmpty() ||
             expectedBytes <= 0 ||
             expectedBytes > MAX_DOWNLOAD_BYTES
         ) {
@@ -273,7 +293,7 @@ public class WebBundlePlugin extends Plugin {
             call.reject("Invalid bundle URL", "INVALID_ARGS");
             return;
         }
-        if (!isAllowedRemote(remote)) {
+        if (!isAllowedRemote(remote) || !isAllowedBundleUrl(remote)) {
             call.reject("Bundle host is not allowed", "INVALID_HOST");
             return;
         }
@@ -377,7 +397,7 @@ public class WebBundlePlugin extends Plugin {
             } else {
                 installer = pm.getInstallerPackageName(getContext().getPackageName());
             }
-            return "org.fdroid.fdroid".equals(installer);
+            return "org.fdroid.fdroid".equals(installer) || "org.fdroid.basic".equals(installer);
         } catch (Exception ex) {
             return false;
         }
@@ -413,6 +433,10 @@ public class WebBundlePlugin extends Plugin {
 
     private void stageBundle(PluginCall call, URL remote, String bundleId, String expectedSha, int expectedBytes) {
         synchronized (bundleLock) {
+            if (failedIds().contains(bundleId)) {
+                call.reject("Bundle was rolled back earlier", "ROLLED_BACK");
+                return;
+            }
             File staging = null;
             File zip = null;
             try {
@@ -478,26 +502,65 @@ public class WebBundlePlugin extends Plugin {
     }
 
     private void ensureCoreData(File staging) throws IOException {
-        File dest = new File(new File(staging, "data"), "ecdict-core.json.gz");
-        if (dest.isFile() && dest.length() > 0) return;
-        File parent = dest.getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            throw new IOException("Could not create " + parent);
+        File dataDir = new File(staging, "data");
+        if (!dataDir.exists() && !dataDir.mkdirs()) {
+            throw new IOException("Could not create " + dataDir);
         }
+        File destJson = new File(dataDir, "ecdict-core.json");
+        File destGz = new File(dataDir, "ecdict-core.json.gz");
+        if (
+            (destJson.isFile() && destJson.length() > 0) ||
+            (destGz.isFile() && destGz.length() > 0)
+        ) {
+            return;
+        }
+
         String activePath = state().getString("activePath", "");
         if (!activePath.isEmpty()) {
-            File activeCore = new File(new File(activePath, "data"), "ecdict-core.json.gz");
-            if (activeCore.isFile() && activeCore.length() > 0) {
-                try (InputStream in = new BufferedInputStream(new FileInputStream(activeCore));
-                     OutputStream out = new BufferedOutputStream(new FileOutputStream(dest))) {
-                    copyStream(in, out);
+            try {
+                File activeDir = new File(activePath);
+                if (isInsideBundlesDir(activeDir)) {
+                    File activeData = new File(activeDir, "data");
+                    File activeJson = new File(activeData, "ecdict-core.json");
+                    if (activeJson.isFile() && activeJson.length() > 0) {
+                        copyOneFile(activeJson, destJson);
+                        return;
+                    }
+                    File activeGz = new File(activeData, "ecdict-core.json.gz");
+                    if (activeGz.isFile() && activeGz.length() > 0) {
+                        copyOneFile(activeGz, destGz);
+                        return;
+                    }
                 }
-                return;
+            } catch (IOException ignored) {
+                // Fall through to the APK asset.
             }
+        }
+
+        // Android asset packaging decompresses .gz and strips the suffix, so
+        // release APKs ship public/data/ecdict-core.json. Newer/older toolchains
+        // may still expose the .gz variant.
+        try (InputStream in = new BufferedInputStream(
+                 getContext().getAssets().open("public/data/ecdict-core.json"));
+             OutputStream out = new BufferedOutputStream(new FileOutputStream(destJson))) {
+            copyStream(in, out);
+            return;
+        } catch (IOException ignoredJson) {
+            // Try the compressed asset name below.
         }
         try (InputStream in = new BufferedInputStream(
                  getContext().getAssets().open("public/data/ecdict-core.json.gz"));
-             OutputStream out = new BufferedOutputStream(new FileOutputStream(dest))) {
+             OutputStream out = new BufferedOutputStream(new FileOutputStream(destGz))) {
+            copyStream(in, out);
+            return;
+        } catch (IOException ignoredGz) {
+            throw new IOException("Core dictionary asset is missing");
+        }
+    }
+
+    private static void copyOneFile(File source, File target) throws IOException {
+        try (InputStream in = new BufferedInputStream(new FileInputStream(source));
+             OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
             copyStream(in, out);
         }
     }
@@ -554,6 +617,15 @@ public class WebBundlePlugin extends Plugin {
         boolean debuggable =
             (getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         return debuggable && ("localhost".equals(host) || "127.0.0.1".equals(host) || "10.0.2.2".equals(host));
+    }
+
+    private boolean isAllowedBundleUrl(URL remote) {
+        if (ALLOWED_HOST.equals(remote.getHost())) {
+            if (remote.getPort() != -1 && remote.getPort() != 443) return false;
+            String path = remote.getPath();
+            return path.startsWith("/souzi/android/bundles/") && path.endsWith(".zip");
+        }
+        return true;
     }
 
     private void unzip(File zip, File dest) throws IOException {
@@ -659,7 +731,7 @@ public class WebBundlePlugin extends Plugin {
             // A reload is already the first boot attempt of the new bundle;
             // a staged-only activation gets its attempt on the next launch.
             editor.putInt("pendingAttempts", reload ? 1 : 0);
-            editor.apply();
+            editor.commit();
             setPersistedServerPath(dir.getAbsolutePath());
 
             if (reload) {
@@ -679,8 +751,17 @@ public class WebBundlePlugin extends Plugin {
             String activeId = prefs.getString("activeId", "");
             String pendingId = prefs.getString("pendingId", "");
             if (!activeId.isEmpty() && activeId.equals(pendingId)) {
-                prefs.edit().remove("pendingId").putInt("pendingAttempts", 0).apply();
-                setPersistedServerPath(prefs.getString("activePath", ""));
+                prefs.edit().remove("pendingId").putInt("pendingAttempts", 0).commit();
+                String activePath = prefs.getString("activePath", "");
+                try {
+                    if (isInsideBundlesDir(new File(activePath))) {
+                        setPersistedServerPath(activePath);
+                    } else {
+                        setPersistedServerPath(null);
+                    }
+                } catch (IOException ex) {
+                    setPersistedServerPath(null);
+                }
                 pruneBundles(prefs.getString("activeId", ""), prefs.getString("previousId", ""));
             }
         }
@@ -720,7 +801,7 @@ public class WebBundlePlugin extends Plugin {
             editor.remove("previousPath");
             editor.remove("pendingId");
             editor.putInt("pendingAttempts", 0);
-            editor.apply();
+            editor.commit();
             setPersistedServerPath(null);
             pruneBundles("", "");
         }

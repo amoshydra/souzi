@@ -410,17 +410,24 @@ export default function App() {
       });
     }
 
-    void init();
+    void init().catch((error) => {
+      console.error("App initialization failed", error);
+      if (active) setReady(true);
+    });
     return () => {
       active = false;
     };
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
-    // Tell the native shell this bundle booted, then check for a newer one
-    // in the background without blocking first paint.
+    // The shell rendered, so the bundle is healthy even if later dictionary
+    // initialization is slow or fails. Native uses this to stop rollback.
     markWebBundleHealthy();
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    // Check for a newer bundle in the background after first paint.
     const timer = window.setTimeout(() => {
       void autoCheckForWebUpdate();
     }, 2500);

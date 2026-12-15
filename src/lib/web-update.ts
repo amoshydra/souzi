@@ -213,6 +213,8 @@ export function isValidOtaManifest(value: unknown): value is OtaManifest {
     if (url.protocol !== "https:" || url.hostname !== OTA_BUNDLE_HOST) {
       return false;
     }
+    if (url.port !== "") return false;
+    if (!url.pathname.startsWith("/souzi/android/bundles/")) return false;
     if (!url.pathname.endsWith(".zip")) return false;
   } catch {
     return false;
@@ -312,14 +314,16 @@ export function evaluateOtaManifest(
   manifest: OtaManifest,
   state: WebBundleState,
 ): OtaDecision {
-  if (state.failedIds.includes(manifest.bundleId)) return "rolled-back";
-  if (isPendingReady(state)) return "ready";
   const currentId = state.activeId || state.bundledId;
-  if (manifest.bundleId === currentId) return "up-to-date";
+  if (manifest.bundleId === currentId) {
+    return isPendingReady(state) ? "ready" : "up-to-date";
+  }
   const currentBuiltAt = state.activeId
     ? state.activeBuiltAt
     : state.bundledBuiltAt;
   if (isOlderManifest(manifest, currentBuiltAt)) return "up-to-date";
+  if (state.failedIds.includes(manifest.bundleId)) return "rolled-back";
+  if (isPendingReady(state)) return "ready";
   if (
     manifest.dbVersion !== state.bundledDbVersion ||
     manifest.minBridge > state.bridgeVersion ||
@@ -412,6 +416,11 @@ export async function applyPendingWebUpdate(): Promise<boolean> {
 
 export async function resetToBundledWeb(): Promise<void> {
   if (!isOtaSupported()) return;
+  try {
+    localStorage.removeItem(CHECKED_AT_KEY);
+  } catch {
+    // Ignore unavailable storage.
+  }
   notifyOtaState();
   await WebBundle.reset();
 }
@@ -435,9 +444,9 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
       return null;
     }
     const result = await checkForWebUpdate({ download: true });
-    if (result.status !== "error") {
-      // Only successes suppress the next check; transient failures retry on
-      // the following launch instead of waiting out the interval.
+    if (result.status === "up-to-date" || result.status === "ready") {
+      // Only settled states suppress the next check; transient failures,
+      // rollbacks and app-update-required results retry on the next launch.
       localStorage.setItem(CHECKED_AT_KEY, String(Date.now()));
       notifyOtaState();
     }

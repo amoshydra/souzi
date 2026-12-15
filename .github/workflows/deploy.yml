@@ -124,19 +124,16 @@ jobs:
           # Copy just the freshly built web assets in.
           cp -a dist-pages/. "$site_dir"/
 
-          # Add the signed Android web bundle and keep the current one plus
-          # the four most recently written older bundles.
+          # Add the signed Android web bundle, keeping the current bundle
+          # plus four previous ones in explicit publish order.
           if [ -f ota-out/latest.json ]; then
             mkdir -p "$site_dir/android/bundles"
             cp -a ota-out/bundles/. "$site_dir/android/bundles/"
             cp ota-out/latest.json "$site_dir/android/latest.json"
-            current="$(python3 -c 'import json; print(json.load(open("ota-out/latest.json"))["bundleId"])').zip"
-            (
-              cd "$site_dir/android/bundles"
-              ls -1t | { grep -vxF "$current" || true; } | tail -n +5 | while read -r old; do
-                rm -f "$old"
-              done
-            )
+            python3 scripts/prune-web-bundles.py \
+              "$site_dir/android/bundles" \
+              "$site_dir/android/index.json" \
+              ota-out/latest.json 5
           fi
 
           # Build the commit without ever checking out gh-pages in this
