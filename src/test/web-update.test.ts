@@ -19,6 +19,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 
 import {
+  applyPendingWebUpdate,
   autoCheckForWebUpdate,
   checkForWebUpdate,
   isOtaSupported,
@@ -169,6 +170,19 @@ describe("web update wrapper", () => {
     plugin.autoCheck.mockResolvedValue({ status: "skipped" });
     await expect(autoCheckForWebUpdate()).resolves.toBeNull();
     expect(plugin.autoCheck).toHaveBeenCalledWith({ wifiOnly: true });
+  });
+
+  it("validates restart result shape", async () => {
+    plugin.restart.mockResolvedValueOnce(undefined);
+    await expect(applyPendingWebUpdate()).rejects.toThrow(
+      "Invalid update restart result",
+    );
+    plugin.restart.mockResolvedValueOnce({ reloaded: "yes" });
+    await expect(applyPendingWebUpdate()).rejects.toThrow(
+      "Invalid update restart result",
+    );
+    plugin.restart.mockResolvedValueOnce({ reloaded: true });
+    await expect(applyPendingWebUpdate()).resolves.toBe(true);
   });
 
   it("delegates reset to native", async () => {

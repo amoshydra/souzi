@@ -230,9 +230,17 @@ export function checkForWebUpdate(): Promise<OtaCheckResult> {
 
 export async function applyPendingWebUpdate(): Promise<boolean> {
   if (!isOtaSupported()) return false;
-  const { reloaded } = await WebBundle.restart();
+  const result = await WebBundle.restart();
+  if (
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result) ||
+    typeof result.reloaded !== "boolean"
+  ) {
+    throw new Error("Invalid update restart result");
+  }
   notifyOtaState();
-  return reloaded;
+  return result.reloaded;
 }
 
 export async function resetToBundledWeb(): Promise<void> {

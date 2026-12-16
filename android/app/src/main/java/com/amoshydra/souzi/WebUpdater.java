@@ -806,7 +806,7 @@ final class WebUpdater {
     private void validateManifest(JSONObject m) throws OtaException {
         requireInt(m, "schema", 1, 1, "INCOMPATIBLE");
         String bundleId = requireString(m, "bundleId");
-        if (!bundleId.matches(BUNDLE_ID_PATTERN)) {
+        if (bundleId.length() > 128 || !bundleId.matches(BUNDLE_ID_PATTERN)) {
             throw new OtaException("INVALID_MANIFEST", "Invalid bundle id");
         }
         requireLine(m, "version");
