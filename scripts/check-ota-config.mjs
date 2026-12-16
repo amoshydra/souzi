@@ -102,24 +102,35 @@ if (
   fail("OTA URL path constants do not match");
 }
 
-const javaMaxDownload = match(
+function byteConstant(source, pattern, label) {
+  const expression = match(source, pattern, label).replace(/_/g, "");
+  const factors = expression.split("*").map((part) => {
+    const text = part.trim().replace(/L$/, "");
+    if (!/^\d+$/.test(text)) fail(`Invalid ${label}: ${expression}`);
+    return Number(text);
+  });
+  if (factors.length === 0) fail(`Invalid ${label}: ${expression}`);
+  return factors.reduce((total, factor) => total * factor, 1);
+}
+
+const javaMaxDownload = byteConstant(
   java,
-  /MAX_DOWNLOAD_BYTES\s*=\s*(\d+)L/,
+  /MAX_DOWNLOAD_BYTES\s*=\s*([^;]+);/,
   "Java max download size",
 );
-const scriptMaxDownload = match(
+const scriptMaxDownload = byteConstant(
   script,
-  /const MAX_DOWNLOAD_BYTES\s*=\s*(\d+)\s*\*/,
+  /const MAX_DOWNLOAD_BYTES\s*=\s*([^;]+);/,
   "publish script max download size",
 );
-const javaMaxUnzipped = match(
+const javaMaxUnzipped = byteConstant(
   java,
-  /MAX_UNZIPPED_BYTES\s*=\s*(\d+)L/,
+  /MAX_UNZIPPED_BYTES\s*=\s*([^;]+);/,
   "Java max unzipped size",
 );
-const scriptMaxUnzipped = match(
+const scriptMaxUnzipped = byteConstant(
   script,
-  /const MAX_UNZIPPED_BYTES\s*=\s*(\d+)\s*\*/,
+  /const MAX_UNZIPPED_BYTES\s*=\s*([^;]+);/,
   "publish script max unzipped size",
 );
 if (javaMaxDownload !== scriptMaxDownload || javaMaxUnzipped !== scriptMaxUnzipped) {

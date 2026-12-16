@@ -88,6 +88,7 @@ final class WebUpdater {
     private static final class Op {
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         int epoch;
+        volatile String targetBundleId;
         volatile HttpURLConnection connection;
 
         void cancel() {
@@ -591,6 +592,12 @@ final class WebUpdater {
                 decision = decideLocked(manifest);
             }
             if ("available".equals(decision)) {
+                synchronized (lock) {
+                    if (op.cancelled.get() || op.epoch != stateEpoch) {
+                        throw new OtaException("CANCELLED", "Update was cancelled");
+                    }
+                    op.targetBundleId = manifest.optString("bundleId", "");
+                }
                 stageBundle(op, manifest);
                 synchronized (lock) {
                     if (op.cancelled.get() || op.epoch != stateEpoch) {
@@ -1069,7 +1076,9 @@ final class WebUpdater {
             .putString("pendingId", bundleId)
             .putInt("pendingAttempts", reload ? 1 : 0)
             .commit();
-        setPersistedServerPath(dir.getAbsolutePath());
+        // The persisted Capacitor server path is only switched when the
+        // process next boots or the user taps Restart, so same-process
+        // Activity recreation cannot silently serve an unapplied bundle.
     }
 
     private boolean manifestMatches(JSONObject signed, JSONObject staged) {
@@ -1391,6 +1400,9 @@ final class WebUpdater {
             SharedPreferences p = prefs();
             String activeId = p.getString("activeId", "");
             String failed = addFailedTo(p.getString("failedIds", ""), activeId);
+            if (currentOp != null && currentOp.targetBundleId != null) {
+                failed = addFailedTo(failed, currentOp.targetBundleId);
+            }
             SharedPreferences.Editor editor = p.edit();
             editor
                 .putString("failedIds", failed)

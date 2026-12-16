@@ -125,19 +125,25 @@ function errorResult(error: unknown): OtaCheckResult {
   };
 }
 
-export function checkForWebUpdate(): Promise<OtaCheckResult> {
-  if (!isOtaSupported()) return Promise.resolve({ status: "unsupported" });
+function shareCheck(
+  start: () => Promise<OtaCheckResult>,
+): Promise<OtaCheckResult> {
   if (inFlight) return inFlight;
-  inFlight = WebBundle.check()
+  const task = start()
     .catch(errorResult)
     .then((result) => {
       notifyOtaState();
       return result;
-    })
-    .finally(() => {
-      inFlight = null;
     });
+  inFlight = task.finally(() => {
+    inFlight = null;
+  });
   return inFlight;
+}
+
+export function checkForWebUpdate(): Promise<OtaCheckResult> {
+  if (!isOtaSupported()) return Promise.resolve({ status: "unsupported" });
+  return shareCheck(() => WebBundle.check());
 }
 
 export async function applyPendingWebUpdate(): Promise<boolean> {
@@ -159,11 +165,12 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
   if (!loadOtaAuto()) return null;
   if (navigator.onLine === false) return null;
   try {
-    const result = await WebBundle.autoCheck({ wifiOnly: loadOtaWifiOnly() });
+    const result = await shareCheck(() =>
+      WebBundle.autoCheck({ wifiOnly: loadOtaWifiOnly() }),
+    );
     if (result.status === "skipped" || result.status === "unsupported") {
       return null;
     }
-    notifyOtaState();
     return result;
   } catch (error) {
     return errorResult(error);

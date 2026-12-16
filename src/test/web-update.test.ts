@@ -52,6 +52,23 @@ describe("web update wrapper", () => {
     });
   });
 
+  it("shares one in-flight operation between auto and manual checks", async () => {
+    let resolveAuto!: (value: unknown) => void;
+    plugin.autoCheck.mockReturnValue(
+      new Promise((resolve) => {
+        resolveAuto = resolve;
+      }),
+    );
+    const auto = autoCheckForWebUpdate();
+    const manual = checkForWebUpdate();
+    expect(plugin.autoCheck).toHaveBeenCalledTimes(1);
+    expect(plugin.check).not.toHaveBeenCalled();
+    const value = { status: "up-to-date", state: {} };
+    resolveAuto(value);
+    await expect(manual).resolves.toEqual(value);
+    await expect(auto).resolves.toEqual(value);
+  });
+
   it("maps native check failures to an error result", async () => {
     plugin.check.mockRejectedValue(new Error("bridge failed"));
     await expect(checkForWebUpdate()).resolves.toEqual({

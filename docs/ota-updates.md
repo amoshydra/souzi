@@ -64,8 +64,10 @@ when a new APK is installed.
   blocklist before staging. A manifest that is newer and compatible is
   downloaded, size and SHA-256 checked, unzipped (5,000 entries / 60 MB cap,
   paths validated, files fsynced), checked against the zip's embedded
-  `web-bundle.json`, then atomically renamed into place and activated pending
-  the next launch.
+  `web-bundle.json`, then atomically renamed into place and recorded as
+  pending. Capacitor's persisted server path switches only on Restart or the
+  next process boot, so same-process Activity recreation never silently serves
+  a staged bundle.
 - One operation runs at a time (`currentOp`). Network I/O and unzipping happen
   outside the state lock; only the target swap and state updates are
   serialized. `reset()` cancels the current op, disconnects its request and
@@ -109,9 +111,9 @@ when a new APK is installed.
   to be inside `web-bundles` before they are read or deleted. An APK update
   clears old bundle directories and temp zips while keeping the failed-id
   blocklist.
-- Reset blocklists the discarded bundle id, so the same build is not
-  immediately reinstalled; a newer manifest id resumes updates. It also clears
-  the auto-check throttle.
+- Reset blocklists both the active bundle id and any in-flight download target
+  bundle id, so the same build is not immediately reinstalled; a newer
+  manifest id resumes updates. It also clears the auto-check throttle.
 - The Pages deploy keeps the bundle referenced by `latest.json` plus four
   previous bundles using an explicit `android/index.json` publish-order list;
   it no longer relies on filename sorting or restored file mtimes. A signing
@@ -122,8 +124,9 @@ when a new APK is installed.
 ## Web side
 
 - `src/lib/web-update.ts` is a thin UI/plugin wrapper: state lookup, manual
-  check, auto-check forwarding (auto/Wi-Fi-only preferences live in
-  localStorage), healthy mark with one retry, restart and reset.
+  and automatic checks sharing one in-flight operation (auto/Wi-Fi-only
+  preferences live in localStorage), healthy mark with one retry, restart and
+  reset.
 - `src/lib/ota-config.ts` holds only `OTA_SCHEMA` and `OTA_BRIDGE_VERSION` for
   the Vite bundle descriptor.
 - `src/App.tsx`: after initialization succeeds it waits for a 2 s error-free

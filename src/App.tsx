@@ -434,6 +434,7 @@ export default function App() {
     // only after the healthy mark settled so it cannot see a stale pending
     // bundle and arm the check throttle.
     let hadError = false;
+    let errorWindows = 0;
     let cancelled = false;
     let healthTimer: number | undefined;
     let autoTimer: number | undefined;
@@ -446,9 +447,16 @@ export default function App() {
       healthTimer = window.setTimeout(() => {
         if (cancelled) return;
         if (hadError) {
-          // A transient error restarts the quiet window instead of giving up
-          // on health marking for the whole session.
+          // A transient error restarts the quiet window; persistent errors
+          // stop after three windows so this timer cannot run forever.
           hadError = false;
+          errorWindows += 1;
+          if (errorWindows >= 3) {
+            console.warn(
+              "Web bundle health check skipped after repeated runtime errors",
+            );
+            return;
+          }
           armHealthCheck();
           return;
         }

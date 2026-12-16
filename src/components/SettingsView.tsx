@@ -97,7 +97,11 @@ export function SettingsView({
           setOtaMessage(t("settings.updatesUpToDate"));
           break;
         case "ready":
-          setOtaMessage(t("settings.updatesReady"));
+          setOtaMessage(
+            result.state.runningId === result.state.activeId
+              ? t("settings.updatesUpToDate")
+              : t("settings.updatesReady"),
+          );
           break;
         case "needs-app-update":
           setOtaMessage(t("settings.updatesAppNeeded"));
