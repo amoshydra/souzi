@@ -93,6 +93,11 @@ const bundleUrlBase = new URL(urlBase);
 if (
   bundleUrlBase.protocol !== "https:" ||
   bundleUrlBase.hostname !== "amoshydra.github.io" ||
+  (bundleUrlBase.port !== "" && bundleUrlBase.port !== "443") ||
+  bundleUrlBase.username !== "" ||
+  bundleUrlBase.password !== "" ||
+  bundleUrlBase.search !== "" ||
+  bundleUrlBase.hash !== "" ||
   bundleUrlBase.pathname.replace(/\/+$/, "") !== "/souzi/android/bundles"
 ) {
   console.error(`Disallowed OTA_BUNDLE_URL_BASE: ${urlBase}`);

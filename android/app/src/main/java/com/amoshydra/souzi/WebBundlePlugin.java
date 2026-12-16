@@ -16,9 +16,16 @@ public class WebBundlePlugin extends Plugin {
         return WebUpdater.get(getContext());
     }
 
+    private String servedPath() {
+        Bridge bridge = getBridge();
+        if (bridge == null) return "";
+        String path = bridge.getServerBasePath();
+        return path == null ? "" : path;
+    }
+
     @PluginMethod
     public void getState(PluginCall call) {
-        call.resolve(toJSObject(updater().stateJson()));
+        call.resolve(toJSObject(updater().stateJson(servedPath())));
     }
 
     @PluginMethod
@@ -49,21 +56,27 @@ public class WebBundlePlugin extends Plugin {
     }
 
     private void resolveFromWorker(PluginCall call, JSONObject result) {
-        JSObject value = toJSObject(result);
         Bridge bridge = getBridge();
+        Runnable deliver = () -> {
+            try {
+                if (result.has("state")) {
+                    result.put("state", updater().stateJson(servedPath()));
+                }
+            } catch (Exception ignored) {
+                // Keep the worker's state snapshot if refresh fails.
+            }
+            call.resolve(toJSObject(result));
+        };
         if (bridge != null) {
-            bridge.executeOnMainThread(() -> call.resolve(value));
+            bridge.executeOnMainThread(deliver);
         } else {
-            call.resolve(value);
+            deliver.run();
         }
     }
 
     @PluginMethod
     public void markHealthy(PluginCall call) {
-        String servedPath = "";
-        Bridge bridge = getBridge();
-        if (bridge != null) servedPath = bridge.getServerBasePath();
-        boolean pending = updater().markHealthy(servedPath);
+        boolean pending = updater().markHealthy(servedPath());
         JSObject result = new JSObject();
         result.put("pending", pending);
         call.resolve(result);
@@ -75,16 +88,20 @@ public class WebBundlePlugin extends Plugin {
             call.reject("Updates are handled by F-Droid", "DISABLED");
             return;
         }
+        Bridge bridge = getBridge();
+        if (bridge == null) {
+            call.reject("Bridge is not ready", "UNAVAILABLE");
+            return;
+        }
         try {
-            String path = updater().restartPending();
+            String path = updater().restartPending(servedPath());
             JSObject result = new JSObject();
             if (path == null) {
                 result.put("reloaded", false);
                 call.resolve(result);
                 return;
             }
-            Bridge bridge = getBridge();
-            if (bridge != null) bridge.setServerBasePath(path);
+            bridge.setServerBasePath(path);
             result.put("reloaded", true);
             call.resolve(result);
         } catch (WebUpdater.OtaException ex) {
@@ -98,9 +115,13 @@ public class WebBundlePlugin extends Plugin {
             call.reject("Updates are handled by F-Droid", "DISABLED");
             return;
         }
-        updater().reset();
-        call.resolve();
         Bridge bridge = getBridge();
-        if (bridge != null) bridge.setServerAssetPath("public");
+        if (bridge == null) {
+            call.reject("Bridge is not ready", "UNAVAILABLE");
+            return;
+        }
+        updater().reset();
+        bridge.setServerAssetPath("public");
+        call.resolve();
     }
 }

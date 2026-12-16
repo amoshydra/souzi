@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.Bundle;
 import android.util.Base64;
 import androidx.core.content.pm.PackageInfoCompat;
 import java.io.BufferedInputStream;
@@ -270,6 +271,10 @@ final class WebUpdater {
     }
 
     JSONObject stateJson() {
+        return stateJson("");
+    }
+
+    JSONObject stateJson(String servedPath) {
         synchronized (lock) {
             SharedPreferences p = prefs();
             JSONObject bundled = bundledManifest();
@@ -280,18 +285,31 @@ final class WebUpdater {
             String activeId = activeUsable ? storedActiveId : "";
             JSONObject activeManifest = activeUsable ? readBundleManifest(activeDir) : null;
 
-            String previousId = p.getString("previousId", "");
-            if (!previousId.isEmpty() && !isUsableBundle(bundleDir(previousId), previousId)) {
-                previousId = "";
-            }
+            String storedPreviousId = p.getString("previousId", "");
+            String storedPreviousPath = p.getString("previousPath", "");
+            boolean previousUsable =
+                !storedPreviousId.isEmpty() &&
+                isUsableBundle(pathFile(storedPreviousPath), storedPreviousId);
+            String previousId = previousUsable ? storedPreviousId : "";
             String pendingId = p.getString("pendingId", "");
             if (activeId.isEmpty() || !activeId.equals(pendingId)) pendingId = "";
+
+            String served = servedPath == null ? "" : servedPath;
+            String runningId = "";
+            if (!served.isEmpty()) {
+                if (activeUsable && served.equals(storedActivePath)) {
+                    runningId = activeId;
+                } else if (previousUsable && served.equals(storedPreviousPath)) {
+                    runningId = previousId;
+                }
+            }
 
             JSONObject result = new JSONObject();
             try {
                 result.put("activeId", activeId);
                 result.put("previousId", previousId);
                 result.put("pendingId", pendingId);
+                result.put("runningId", runningId);
                 result.put("bundledId", bundled.optString("bundleId", "builtin"));
                 result.put("bundledVersion", bundled.optString("version", ""));
                 result.put("bundledBuildNumber", bundled.optInt("buildNumber", 0));
@@ -339,47 +357,66 @@ final class WebUpdater {
 
     // ---------------------------------------------------------------- boot
 
-    void prepare() {
+    void prepare(Bundle savedInstanceState) {
         synchronized (lock) {
-            // Activity recreation in the same process must not count another
-            // boot attempt or prune a staging directory in use by a check.
-            if (prepared) return;
-            prepared = true;
             SharedPreferences p = prefs();
-            if (isFdroidInstall()) {
-                SharedPreferences.Editor editor = p.edit();
-                editor
-                    .remove("activeId")
-                    .remove("activePath")
-                    .remove("previousId")
-                    .remove("previousPath")
-                    .remove("pendingId")
-                    .putInt("pendingAttempts", 0)
-                    .remove("lastCheckedAt")
-                    .remove("retryAfter")
-                    .commit();
-                setPersistedServerPath(null);
-                scheduleBootPrune("", "");
-                stateEpoch++;
-                return;
-            }
-            long code = versionCode();
-            String name = versionName();
-            boolean newBinary =
-                p.getLong("lastVersionCode", -1L) != code ||
-                !name.equals(p.getString("lastVersionName", ""));
-            if (newBinary) {
-                String failed = p.getString("failedIds", "");
-                SharedPreferences.Editor editor = p.edit();
-                editor.clear().putLong("lastVersionCode", code).putString("lastVersionName", name);
-                if (!failed.isEmpty()) editor.putString("failedIds", failed);
-                editor.commit();
-                setPersistedServerPath(null);
-                scheduleBootPrune("", "");
-                stateEpoch++;
+            boolean first = !prepared;
+            if (first) {
+                prepared = true;
+                if (isFdroidInstall()) {
+                    SharedPreferences.Editor editor = p.edit();
+                    editor
+                        .remove("activeId")
+                        .remove("activePath")
+                        .remove("previousId")
+                        .remove("previousPath")
+                        .remove("pendingId")
+                        .putInt("pendingAttempts", 0)
+                        .remove("lastCheckedAt")
+                        .remove("retryAfter")
+                        .commit();
+                    setPersistedServerPath(null);
+                    scheduleBootPrune("", "");
+                    stateEpoch++;
+                    return;
+                }
+                long code = versionCode();
+                String name = versionName();
+                JSONObject bundled = bundledManifest();
+                String baseline =
+                    bundled.optString("bundleId", "") +
+                    ":" +
+                    bundled.optInt("buildNumber", 0) +
+                    ":" +
+                    bundled.optString("gitSha", "");
+                boolean newBinary =
+                    p.getLong("lastVersionCode", -1L) != code ||
+                    !name.equals(p.getString("lastVersionName", "")) ||
+                    !baseline.equals(p.getString("lastBaseline", ""));
+                if (newBinary) {
+                    String failed = p.getString("failedIds", "");
+                    SharedPreferences.Editor editor = p.edit();
+                    editor
+                        .clear()
+                        .putLong("lastVersionCode", code)
+                        .putString("lastVersionName", name)
+                        .putString("lastBaseline", baseline);
+                    if (!failed.isEmpty()) editor.putString("failedIds", failed);
+                    editor.commit();
+                    setPersistedServerPath(null);
+                    scheduleBootPrune("", "");
+                    stateEpoch++;
+                    return;
+                }
+            } else if (savedInstanceState != null) {
+                // In-process Activity recreation: already prepared and no new
+                // boot attempt is being served.
                 return;
             }
 
+            // Count a pending boot attempt on process start and on every fresh
+            // Activity launch that will serve the persisted pending path. A
+            // same-process recreation (savedInstanceState != null) skips this.
             String activeId = p.getString("activeId", "");
             String activePath = p.getString("activePath", "");
             String previousId = p.getString("previousId", "");
@@ -441,10 +478,12 @@ final class WebUpdater {
             }
 
             setPersistedServerPath(activePath.isEmpty() ? null : activePath);
-            scheduleBootPrune(
-                p.getString("activeId", ""),
-                p.getString("previousId", "")
-            );
+            if (first) {
+                scheduleBootPrune(
+                    p.getString("activeId", ""),
+                    p.getString("previousId", "")
+                );
+            }
         }
     }
 
@@ -567,7 +606,7 @@ final class WebUpdater {
             result = errorResult(op, ex);
         }
 
-        if (auto) {
+        {
             String status = result.optString("status", "error");
             synchronized (lock) {
                 if (
@@ -1317,7 +1356,7 @@ final class WebUpdater {
         }
     }
 
-    String restartPending() throws OtaException {
+    String restartPending(String servedPath) throws OtaException {
         synchronized (lock) {
             SharedPreferences p = prefs();
             String activeId = p.getString("activeId", "");
@@ -1332,9 +1371,16 @@ final class WebUpdater {
             if (!isUsableBundle(dir, activeId)) {
                 throw new OtaException("NOT_STAGED", "Bundle is not installed or incompatible");
             }
-            p.edit().putInt("pendingAttempts", 1).commit();
-            setPersistedServerPath(dir.getAbsolutePath());
-            return dir.getAbsolutePath();
+            String path = dir.getAbsolutePath();
+            if (servedPath != null && !servedPath.isEmpty() && servedPath.equals(path)) {
+                // Already serving the pending bundle; do not grant a new attempt.
+                return null;
+            }
+            if (p.getInt("pendingAttempts", 0) < 1) {
+                p.edit().putInt("pendingAttempts", 1).commit();
+            }
+            setPersistedServerPath(path);
+            return path;
         }
     }
 

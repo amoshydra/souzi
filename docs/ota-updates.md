@@ -43,10 +43,18 @@ when a new APK is installed.
   rollback, prefs state, manifest fetch and validation, ECDSA signature
   verification, compatibility decision, download/unzip/staging, activation,
   health marking, restart, reset, throttling and pruning.
-- `MainActivity` only calls `WebUpdater.get(this).prepare()` before Capacitor
-  loads the WebView; preparation is once per process so Activity recreation
-  cannot consume another boot attempt or prune an active staging directory.
-  F-Droid installs clear OTA state and always serve the APK baseline.
+- `MainActivity` only calls `WebUpdater.get(this).prepare(savedInstanceState)`
+  before Capacitor loads the WebView. Process-level preparation (new binary /
+  baseline change reset, pruning) runs once per process; boot attempts are
+  counted on process start and on every fresh Activity launch that will serve
+  the pending path, while in-process Activity recreation
+  (`savedInstanceState != null`) skips counting. F-Droid installs clear OTA
+  state and always serve the APK baseline.
+- `getState` reports `runningId`, derived by comparing Capacitor's current
+  server base path with the active/previous bundle paths, so Settings knows
+  which bundle is actually being served before and after Restart. Restart
+  never decreases `pendingAttempts` and is a no-op when the pending bundle is
+  already being served.
 - `WebBundlePlugin.java` is a thin bridge exposing `getState`, `check`,
   `autoCheck`, `markHealthy`, `restart` and `reset`.
 - `check`/`autoCheck` fetch `latest.json` over `HttpsURLConnection` (15 s

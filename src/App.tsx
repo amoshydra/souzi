@@ -435,24 +435,35 @@ export default function App() {
     // bundle and arm the check throttle.
     let hadError = false;
     let cancelled = false;
+    let healthTimer: number | undefined;
     let autoTimer: number | undefined;
     const fail = () => {
       hadError = true;
     };
     window.addEventListener("error", fail);
     window.addEventListener("unhandledrejection", fail);
-    const healthTimer = window.setTimeout(() => {
-      if (hadError) return;
-      void markWebBundleHealthy().finally(() => {
+    const armHealthCheck = () => {
+      healthTimer = window.setTimeout(() => {
         if (cancelled) return;
-        autoTimer = window.setTimeout(() => {
-          void autoCheckForWebUpdate();
-        }, 2500);
-      });
-    }, 2000);
+        if (hadError) {
+          // A transient error restarts the quiet window instead of giving up
+          // on health marking for the whole session.
+          hadError = false;
+          armHealthCheck();
+          return;
+        }
+        void markWebBundleHealthy().finally(() => {
+          if (cancelled) return;
+          autoTimer = window.setTimeout(() => {
+            void autoCheckForWebUpdate();
+          }, 2500);
+        });
+      }, 2000);
+    };
+    armHealthCheck();
     return () => {
       cancelled = true;
-      window.clearTimeout(healthTimer);
+      if (healthTimer !== undefined) window.clearTimeout(healthTimer);
       if (autoTimer !== undefined) window.clearTimeout(autoTimer);
       window.removeEventListener("error", fail);
       window.removeEventListener("unhandledrejection", fail);

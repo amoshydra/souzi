@@ -76,13 +76,10 @@ export function SettingsView({
   const pendingReady = Boolean(
     bundle?.pendingId &&
       bundle.activeId &&
-      bundle.pendingId === bundle.activeId,
+      bundle.pendingId === bundle.activeId &&
+      bundle.runningId !== bundle.activeId,
   );
-  const runningWebId = bundle
-    ? pendingReady
-      ? bundle.previousId || bundle.bundledId
-      : bundle.activeId || bundle.bundledId
-    : "";
+  const runningWebId = bundle ? bundle.runningId || bundle.bundledId : "";
 
   const handleCheckUpdates = async () => {
     setOtaBusy(true);

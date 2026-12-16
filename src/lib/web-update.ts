@@ -4,6 +4,7 @@ export type WebBundleState = {
   activeId: string;
   previousId: string;
   pendingId: string;
+  runningId: string;
   bundledId: string;
   bundledVersion: string;
   bundledBuildNumber: number;
