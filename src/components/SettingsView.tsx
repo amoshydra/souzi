@@ -131,6 +131,7 @@ export function SettingsView({
         setOtaBusy(false);
         const next = await getWebBundleState();
         if (next) setBundle(next);
+        setOtaError(false);
         setOtaMessage(null);
       }
     } catch {

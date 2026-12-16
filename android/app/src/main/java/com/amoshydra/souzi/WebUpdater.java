@@ -478,7 +478,7 @@ final class WebUpdater {
                 stateEpoch++;
             }
 
-            setPersistedServerPath(activePath.isEmpty() ? null : activePath);
+            setPersistedServerPath(isSafeBundlePath(activePath) ? activePath : null);
             if (first) {
                 scheduleBootPrune(
                     p.getString("activeId", ""),

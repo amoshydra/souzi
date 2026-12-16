@@ -6,8 +6,9 @@ APK. Native code (plugins, permissions, Java) still needs a normal APK release.
 ## How it works
 
 - Only `main` publishes OTA bundles and deploys Pages (pushes and manual
-  dispatches on `main`). Tag runs only build the APK; `workflow_dispatch` on
-  another ref does not touch Pages.
+  dispatches on `main`). Tag runs build and test the web assets then build the
+  APK, but skip Pages deploy and OTA publishing; `workflow_dispatch` on another
+  ref does not touch Pages.
 - Push to `main` builds two things:
   - the GitHub Pages site (`VITE_BASE_PATH=/souzi/`)
   - an Android web bundle (`VITE_BASE_PATH=/`) packed as a zip
@@ -58,7 +59,8 @@ when a new APK is installed.
 - `WebBundlePlugin.java` is a thin bridge exposing `getState`, `check`,
   `autoCheck`, `markHealthy`, `restart` and `reset`.
 - `check`/`autoCheck` fetch `latest.json` over `HttpsURLConnection` (15 s
-  timeout, 64 KB cap, redirects validated), verify the ECDSA P-256 signature
+  connect / 30 s read timeout, 64 KB cap, redirects validated), verify the
+  ECDSA P-256 signature
   and enforce schema, build number, bridge/app compatibility, `dbVersion`,
   bundle-id format, required fields, bundle URL shape and the failed-id
   blocklist before staging. A manifest that is newer and compatible is
