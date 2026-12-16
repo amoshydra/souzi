@@ -95,10 +95,31 @@ export function isOtaSupported(): boolean {
   );
 }
 
+export function isWebBundleState(value: unknown): value is WebBundleState {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.activeId === "string" &&
+    typeof v.previousId === "string" &&
+    typeof v.pendingId === "string" &&
+    typeof v.runningId === "string" &&
+    typeof v.bundledId === "string" &&
+    typeof v.bundledVersion === "string" &&
+    typeof v.bundledBuildNumber === "number" &&
+    typeof v.activeBuildNumber === "number" &&
+    typeof v.bridgeVersion === "number" &&
+    typeof v.nativeVersionCode === "number" &&
+    Array.isArray(v.failedIds) &&
+    v.failedIds.every((id) => typeof id === "string") &&
+    (v.disabled === undefined || typeof v.disabled === "boolean")
+  );
+}
+
 export async function getWebBundleState(): Promise<WebBundleState | null> {
   if (!isOtaSupported()) return null;
   try {
-    return await WebBundle.getState();
+    const result = await WebBundle.getState();
+    return isWebBundleState(result) ? result : null;
   } catch {
     return null;
   }
@@ -114,7 +135,7 @@ export async function markWebBundleHealthy(): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const result = await WebBundle.markHealthy();
-      if (!result?.pending) {
+      if (result && typeof result.pending === "boolean" && !result.pending) {
         notifyOtaState();
         return true;
       }
@@ -131,6 +152,38 @@ function errorResult(error: unknown): OtaCheckResult {
     status: "error",
     message: error instanceof Error ? error.message : String(error),
   };
+}
+
+function normalizeResult(value: unknown): OtaCheckResult {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return errorResult(new Error("Invalid update result"));
+  }
+  const result = value as Record<string, unknown>;
+  const status = result.status;
+  if (status === "unsupported" || status === "skipped") return { status };
+  if (
+    status === "up-to-date" ||
+    status === "ready" ||
+    status === "needs-app-update" ||
+    status === "rolled-back"
+  ) {
+    if (!isWebBundleState(result.state)) {
+      return errorResult(new Error("Invalid update result"));
+    }
+    return { status, state: result.state };
+  }
+  if (status === "error") {
+    return {
+      status: "error",
+      message:
+        typeof result.message === "string"
+          ? result.message
+          : "Unknown update error",
+      ...(typeof result.code === "string" ? { code: result.code } : {}),
+      ...(isWebBundleState(result.state) ? { state: result.state } : {}),
+    };
+  }
+  return errorResult(new Error("Invalid update result"));
 }
 
 function shareCheck(
@@ -157,10 +210,8 @@ function shareCheck(
   }
   const task = raw
     .catch(errorResult)
-    .then((result) => {
-      if (!result || typeof result !== "object") {
-        return errorResult(new Error("Invalid update result"));
-      }
+    .then((value) => {
+      const result = normalizeResult(value);
       notifyOtaState();
       return result;
     });

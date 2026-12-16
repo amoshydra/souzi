@@ -110,6 +110,7 @@ export function SettingsView({
           setOtaMessage(t("settings.updatesRolledBack"));
           break;
         case "error":
+        default:
           setOtaError(true);
           setOtaMessage(t("settings.updatesError"));
           break;

@@ -129,7 +129,7 @@ jobs:
               fi
             done
             if git cat-file -e "origin/gh-pages:.site-build.json" 2>/dev/null; then
-              old_site_build="$(git show "origin/gh-pages:.site-build.json" | python3 -c 'import json,sys; print(int(json.load(sys.stdin).get("buildNumber", 0)))')"
+              old_site_build="$(git show "origin/gh-pages:.site-build.json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(int(d.get("buildNumber", 0)) if isinstance(d, dict) else 0)' 2>/dev/null || echo 0)"
             fi
           fi
 

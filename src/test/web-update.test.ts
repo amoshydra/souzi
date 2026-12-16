@@ -25,7 +25,25 @@ import {
   markWebBundleHealthy,
   resetToBundledWeb,
   saveOtaAuto,
+  type WebBundleState,
 } from "../lib/web-update";
+
+function sampleState(overrides: Partial<WebBundleState> = {}): WebBundleState {
+  return {
+    activeId: "",
+    previousId: "",
+    pendingId: "",
+    runningId: "",
+    bundledId: "builtin",
+    bundledVersion: "0.3.14",
+    bundledBuildNumber: 0,
+    activeBuildNumber: 0,
+    bridgeVersion: 1,
+    nativeVersionCode: 100117,
+    failedIds: [],
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   const store = new Map<string, string>();
@@ -45,10 +63,11 @@ describe("web update wrapper", () => {
   });
 
   it("returns check results and notifies subscribers", async () => {
-    plugin.check.mockResolvedValue({ status: "up-to-date", state: {} });
+    const state = sampleState();
+    plugin.check.mockResolvedValue({ status: "up-to-date", state });
     await expect(checkForWebUpdate()).resolves.toEqual({
       status: "up-to-date",
-      state: {},
+      state,
     });
   });
 
@@ -63,7 +82,7 @@ describe("web update wrapper", () => {
     const manual = checkForWebUpdate();
     expect(plugin.autoCheck).toHaveBeenCalledTimes(1);
     expect(plugin.check).not.toHaveBeenCalled();
-    const value = { status: "up-to-date", state: {} };
+    const value = { status: "up-to-date", state: sampleState() };
     resolveAuto(value);
     await expect(manual).resolves.toEqual(value);
     await expect(auto).resolves.toEqual(value);
@@ -71,12 +90,29 @@ describe("web update wrapper", () => {
 
   it("reruns a manual check when a joined auto-check was skipped", async () => {
     plugin.autoCheck.mockResolvedValue({ status: "skipped" });
-    plugin.check.mockResolvedValue({ status: "up-to-date", state: {} });
+    const state = sampleState();
+    plugin.check.mockResolvedValue({ status: "up-to-date", state });
     const auto = autoCheckForWebUpdate();
     const manual = checkForWebUpdate();
-    await expect(manual).resolves.toEqual({ status: "up-to-date", state: {} });
+    await expect(manual).resolves.toEqual({ status: "up-to-date", state });
     await expect(auto).resolves.toBeNull();
     expect(plugin.check).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects malformed check results", async () => {
+    for (const bad of [[], {}, { status: "bogus" }, { status: "ready" }]) {
+      plugin.check.mockResolvedValue(bad);
+      await expect(checkForWebUpdate()).resolves.toEqual({
+        status: "error",
+        message: "Invalid update result",
+      });
+    }
+  });
+
+  it("treats a malformed health result as unconfirmed", async () => {
+    plugin.markHealthy.mockResolvedValue(undefined);
+    await expect(markWebBundleHealthy()).resolves.toBe(false);
+    expect(plugin.markHealthy).toHaveBeenCalledTimes(2);
   });
 
   it("maps synchronous plugin throws to an error result", async () => {

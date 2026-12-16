@@ -132,7 +132,7 @@ when a new APK is installed.
 - `src/lib/web-update.ts` is a thin UI/plugin wrapper: state lookup, manual
   and automatic checks sharing one in-flight operation (auto/Wi-Fi-only
   preferences live in localStorage), healthy mark with one retry, restart and
-  reset.
+  reset. Native results and state snapshots are shape-validated before use.
 - `src/lib/ota-config.ts` holds only `OTA_SCHEMA` and `OTA_BRIDGE_VERSION` for
   the Vite bundle descriptor.
 - `src/App.tsx`: after initialization succeeds it waits for a 2 s error-free
