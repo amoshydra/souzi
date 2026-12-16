@@ -243,6 +243,12 @@ jobs:
         run: |
           version_name="${GITHUB_REF#refs/tags/app-v}"
           version_name="${version_name:-manual}"
+          # Every app release is an alpha pre-release so Obtainium skips it
+          # unless the user opts into prereleases.
+          case "$version_name" in
+            *-alpha*) ;;
+            *) version_name="${version_name}-alpha" ;;
+          esac
           # versionCode grows with run number so Obtainium always sees an update.
           version_code="100000"
           version_code=$((version_code + GITHUB_RUN_NUMBER))
@@ -271,10 +277,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Souzi ${{ steps.version.outputs.name }}
+          prerelease: true
+          make_latest: false
           body: |
-            Souzi Android app (signed release).
+            Souzi Android app (signed alpha pre-release).
 
-            Install with Obtainium or sideload. Bug reports welcome.
+            Obtainium skips pre-releases by default. Enable "Include prereleases"
+            in Obtainium to install alpha builds, or sideload the APK. Bug
+            reports welcome.
           files: souzi-${{ steps.version.outputs.name }}.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
