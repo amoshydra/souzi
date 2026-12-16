@@ -69,6 +69,26 @@ describe("web update wrapper", () => {
     await expect(auto).resolves.toEqual(value);
   });
 
+  it("reruns a manual check when a joined auto-check was skipped", async () => {
+    plugin.autoCheck.mockResolvedValue({ status: "skipped" });
+    plugin.check.mockResolvedValue({ status: "up-to-date", state: {} });
+    const auto = autoCheckForWebUpdate();
+    const manual = checkForWebUpdate();
+    await expect(manual).resolves.toEqual({ status: "up-to-date", state: {} });
+    await expect(auto).resolves.toBeNull();
+    expect(plugin.check).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps synchronous plugin throws to an error result", async () => {
+    plugin.check.mockImplementation(() => {
+      throw new Error("sync boom");
+    });
+    await expect(checkForWebUpdate()).resolves.toEqual({
+      status: "error",
+      message: "sync boom",
+    });
+  });
+
   it("maps native check failures to an error result", async () => {
     plugin.check.mockRejectedValue(new Error("bridge failed"));
     await expect(checkForWebUpdate()).resolves.toEqual({

@@ -37,7 +37,8 @@ const AUTO_KEY = "souzi-ota-auto";
 const WIFI_ONLY_KEY = "souzi-ota-wifi-only";
 
 const listeners = new Set<() => void>();
-let inFlight: Promise<OtaCheckResult> | null = null;
+let inFlight: { manual: boolean; promise: Promise<OtaCheckResult> } | null =
+  null;
 
 export function subscribeOtaState(listener: () => void): () => void {
   listeners.add(listener);
@@ -128,23 +129,41 @@ function errorResult(error: unknown): OtaCheckResult {
 
 function shareCheck(
   start: () => Promise<OtaCheckResult>,
+  manual: boolean,
 ): Promise<OtaCheckResult> {
-  if (inFlight) return inFlight;
-  const task = start()
-    .catch(errorResult)
-    .then((result) => {
-      notifyOtaState();
-      return result;
-    });
-  inFlight = task.finally(() => {
-    inFlight = null;
+  const current = inFlight;
+  if (current) {
+    if (manual && !current.manual) {
+      return current.promise.then((result) => {
+        if (result.status !== "skipped") return result;
+        // An auto-check skipped by native throttling must not swallow an
+        // explicit user check; run the unthrottled path now.
+        return shareCheck(() => WebBundle.check(), true);
+      });
+    }
+    return current.promise;
+  }
+  let raw: Promise<OtaCheckResult>;
+  try {
+    raw = Promise.resolve(start());
+  } catch (error) {
+    raw = Promise.resolve(errorResult(error));
+  }
+  const task = raw.catch(errorResult).then((result) => {
+    notifyOtaState();
+    return result;
   });
-  return inFlight;
+  const entry = { manual, promise: task };
+  entry.promise = task.finally(() => {
+    if (inFlight === entry) inFlight = null;
+  });
+  inFlight = entry;
+  return entry.promise;
 }
 
 export function checkForWebUpdate(): Promise<OtaCheckResult> {
   if (!isOtaSupported()) return Promise.resolve({ status: "unsupported" });
-  return shareCheck(() => WebBundle.check());
+  return shareCheck(() => WebBundle.check(), true);
 }
 
 export async function applyPendingWebUpdate(): Promise<boolean> {
@@ -166,8 +185,9 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
   if (!loadOtaAuto()) return null;
   if (navigator.onLine === false) return null;
   try {
-    const result = await shareCheck(() =>
-      WebBundle.autoCheck({ wifiOnly: loadOtaWifiOnly() }),
+    const result = await shareCheck(
+      () => WebBundle.autoCheck({ wifiOnly: loadOtaWifiOnly() }),
+      false,
     );
     if (result.status === "skipped" || result.status === "unsupported") {
       return null;

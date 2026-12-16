@@ -569,13 +569,23 @@ final class WebUpdater {
     private JSONObject runCheck(Op op, boolean auto, boolean wifiOnly) {
         if (auto) {
             long now = System.currentTimeMillis();
-            SharedPreferences p = prefs();
-            long last = p.getLong("lastCheckedAt", 0);
-            if (last > 0 && now >= last && now - last < OTA_CHECK_INTERVAL_MS) {
-                return simpleResult("skipped");
+            synchronized (lock) {
+                SharedPreferences p = prefs();
+                long last = p.getLong("lastCheckedAt", 0);
+                if (last > 0 && now >= last && now - last < OTA_CHECK_INTERVAL_MS) {
+                    return simpleResult("skipped");
+                }
+                long retry = p.getLong("retryAfter", 0);
+                if (now < retry) {
+                    if (retry - now > ERROR_RETRY_MS) {
+                        // Persisted while the wall clock was ahead; ignore
+                        // and clear so a clock correction cannot stall checks.
+                        p.edit().remove("retryAfter").commit();
+                    } else {
+                        return simpleResult("skipped");
+                    }
+                }
             }
-            long retry = p.getLong("retryAfter", 0);
-            if (now < retry) return simpleResult("skipped");
             if (wifiOnly && !isWifiNetwork()) return simpleResult("skipped");
         }
 

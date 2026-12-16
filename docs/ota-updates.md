@@ -115,13 +115,15 @@ when a new APK is installed.
   bundle id, so the same build is not immediately reinstalled; a newer
   manifest id resumes updates. It also clears the auto-check throttle.
 - The Pages deploy keeps the bundle referenced by `latest.json` plus four
-  previous bundles using an explicit `android/index.json` publish-order list;
-  it no longer relies on filename sorting or restored file mtimes. A signing
+  previous bundles using embedded `buildNumber`/run-number order (with
+  `android/index.json` written for reference); stale or unindexed entries do
+  not consume or lose retention slots. A signing
   failure in CI warns and deploys the site without an OTA update instead of
   failing the Pages deployment. Deploy refuses to publish a bundle that is
   not newer than the already published `latest.json`, and records a
-  `.site-build.json` build number on `gh-pages` so an older workflow re-run
-  cannot overwrite a newer Pages site.
+  `.site-build.json` build number on `gh-pages`; workflow concurrency is
+  serialized per ref so an older re-run cannot cancel a newer deploy and
+  overwrite the newer Pages site.
 
 ## Web side
 

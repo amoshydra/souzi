@@ -114,6 +114,9 @@ export function SettingsView({
           setOtaMessage(t("settings.updatesError"));
           break;
       }
+    } catch {
+      setOtaError(true);
+      setOtaMessage(t("settings.updatesError"));
     } finally {
       setOtaBusy(false);
     }

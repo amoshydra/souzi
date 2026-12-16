@@ -38,52 +38,31 @@ def main():
     if not os.path.isfile(current_file):
         raise SystemExit(f"latest bundle missing: {current_file}")
 
-    entries = []
-    if os.path.isfile(index_path):
-        try:
-            loaded = json.load(open(index_path, encoding="utf-8"))
-            if isinstance(loaded, list):
-                entries = [
-                    e
-                    for e in loaded
-                    if isinstance(e, dict) and isinstance(e.get("bundleId"), str)
-                ]
-        except (OSError, ValueError):
-            entries = []
-
+    # Order existing bundles by their embedded buildNumber (or run number in
+    # web-<run>-... ids), never by mtime or lexical id. Index entries that no
+    # longer have a zip are ignored; unindexed zips are still considered.
+    existing = []
+    unknown_order = False
     keep_limit = keep
-    if not entries:
-        # Missing or corrupt index (e.g. first deploy after adding it): seed
-        # from the bundles already on disk so older clients are not broken.
-        # Order by embedded buildNumber or run number, never mtime/lexical id.
-        existing = []
-        unknown_order = False
-        for name in os.listdir(bundles_dir):
-            if not name.endswith(".zip"):
-                continue
-            bundle_id = name[:-4]
-            if bundle_id == current["bundleId"]:
-                continue
-            order = bundle_order(bundle_id, os.path.join(bundles_dir, name))
-            if order is None:
-                unknown_order = True
-            existing.append((order if order is not None else -1, bundle_id))
-        existing.sort()
-        entries = [
-            {"bundleId": bundle_id, "builtAt": ""}
-            for _, bundle_id in existing
-        ]
-        if unknown_order:
-            # Cannot establish publish order safely: keep every existing zip.
-            keep_limit = max(keep, len(entries) + 1)
-
+    for name in os.listdir(bundles_dir):
+        if not name.endswith(".zip"):
+            continue
+        bundle_id = name[:-4]
+        if bundle_id == current["bundleId"]:
+            continue
+        order = bundle_order(bundle_id, os.path.join(bundles_dir, name))
+        if order is None:
+            unknown_order = True
+        existing.append((order if order is not None else -1, bundle_id))
+    existing.sort()
     entries = [
-        e
-        for e in entries
-        if e["bundleId"] != current["bundleId"]
-        and os.path.isfile(os.path.join(bundles_dir, e["bundleId"] + ".zip"))
+        {"bundleId": bundle_id, "builtAt": ""}
+        for _, bundle_id in existing
     ]
     entries.append(current)
+    if unknown_order:
+        # Cannot establish publish order safely: keep every existing zip.
+        keep_limit = max(keep, len(entries))
     entries = entries[-keep_limit:]
 
     keep_ids = {e["bundleId"] for e in entries}

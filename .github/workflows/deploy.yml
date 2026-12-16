@@ -10,9 +10,11 @@ on:
 permissions:
   contents: write
 
+# Serialize runs per ref so an older re-run cannot cancel a newer deploy and
+# then overwrite the newer Pages site.
 concurrency:
   group: souzi-app-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-web:
