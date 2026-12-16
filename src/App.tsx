@@ -385,6 +385,8 @@ export default function App() {
           nextEnglish = installed;
         } catch {
           if (!active) return;
+          // Core dictionary data ships in the APK, not the web bundle; a
+          // failure here is surfaced in the UI but is not an OTA boot failure.
           englishFailed = true;
         }
       }

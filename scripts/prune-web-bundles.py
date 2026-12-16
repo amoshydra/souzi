@@ -34,6 +34,21 @@ def main():
         except (OSError, ValueError):
             entries = []
 
+    if not entries:
+        # Missing or corrupt index (e.g. first deploy after adding it): seed
+        # from the bundles already on disk so older clients are not broken.
+        existing = []
+        for name in os.listdir(bundles_dir):
+            if not name.endswith(".zip"):
+                continue
+            path = os.path.join(bundles_dir, name)
+            existing.append((os.path.getmtime(path), name[:-4]))
+        existing.sort()
+        entries = [
+            {"bundleId": bundle_id, "builtAt": ""}
+            for _, bundle_id in existing
+        ]
+
     entries = [e for e in entries if e["bundleId"] != current["bundleId"]]
     entries.append(current)
     entries = entries[-keep:]

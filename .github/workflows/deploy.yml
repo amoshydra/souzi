@@ -137,8 +137,8 @@ jobs:
             if [ -f "$site_dir/android/latest.json" ]; then
               old_build="$(python3 -c 'import json; print(int(json.load(open("'"$site_dir/android/latest.json"'")).get("buildNumber", 0)))')"
             fi
-            if [ "$new_build" -lt "$old_build" ]; then
-              echo "::warning::Skipping OTA publish: build $new_build is older than published $old_build."
+            if [ "$new_build" -le "$old_build" ]; then
+              echo "::warning::Skipping OTA publish: build $new_build is not newer than published $old_build."
             else
               mkdir -p "$site_dir/android/bundles"
               cp -a ota-out/bundles/. "$site_dir/android/bundles/"

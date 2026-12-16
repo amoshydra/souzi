@@ -102,6 +102,30 @@ if (
   fail("OTA URL path constants do not match");
 }
 
+const javaMaxDownload = match(
+  java,
+  /MAX_DOWNLOAD_BYTES\s*=\s*(\d+)L/,
+  "Java max download size",
+);
+const scriptMaxDownload = match(
+  script,
+  /const MAX_DOWNLOAD_BYTES\s*=\s*(\d+)\s*\*/,
+  "publish script max download size",
+);
+const javaMaxUnzipped = match(
+  java,
+  /MAX_UNZIPPED_BYTES\s*=\s*(\d+)L/,
+  "Java max unzipped size",
+);
+const scriptMaxUnzipped = match(
+  script,
+  /const MAX_UNZIPPED_BYTES\s*=\s*(\d+)\s*\*/,
+  "publish script max unzipped size",
+);
+if (javaMaxDownload !== scriptMaxDownload || javaMaxUnzipped !== scriptMaxUnzipped) {
+  fail("OTA bundle size caps do not match");
+}
+
 console.log(
   "OTA config copies match:",
   javaKeyId,

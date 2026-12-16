@@ -86,6 +86,7 @@ final class WebUpdater {
 
     private static final class Op {
         final AtomicBoolean cancelled = new AtomicBoolean(false);
+        int epoch;
         volatile HttpURLConnection connection;
 
         void cancel() {
@@ -104,7 +105,9 @@ final class WebUpdater {
     private final Context context;
     private final Object lock = new Object();
     private Op currentOp;
-    private Thread bootPruneThread;
+    private volatile Thread bootPruneThread;
+    private boolean prepared;
+    private int stateEpoch;
 
     private WebUpdater(Context context) {
         this.context = context;
@@ -338,7 +341,28 @@ final class WebUpdater {
 
     void prepare() {
         synchronized (lock) {
+            // Activity recreation in the same process must not count another
+            // boot attempt or prune a staging directory in use by a check.
+            if (prepared) return;
+            prepared = true;
             SharedPreferences p = prefs();
+            if (isFdroidInstall()) {
+                SharedPreferences.Editor editor = p.edit();
+                editor
+                    .remove("activeId")
+                    .remove("activePath")
+                    .remove("previousId")
+                    .remove("previousPath")
+                    .remove("pendingId")
+                    .putInt("pendingAttempts", 0)
+                    .remove("lastCheckedAt")
+                    .remove("retryAfter")
+                    .commit();
+                setPersistedServerPath(null);
+                scheduleBootPrune("", "");
+                stateEpoch++;
+                return;
+            }
             long code = versionCode();
             String name = versionName();
             boolean newBinary =
@@ -351,8 +375,8 @@ final class WebUpdater {
                 if (!failed.isEmpty()) editor.putString("failedIds", failed);
                 editor.commit();
                 setPersistedServerPath(null);
-                deleteRecursive(bundlesDir());
                 scheduleBootPrune("", "");
+                stateEpoch++;
                 return;
             }
 
@@ -413,6 +437,7 @@ final class WebUpdater {
 
             if (rolledBack) {
                 p.edit().remove("lastCheckedAt").remove("retryAfter").commit();
+                stateEpoch++;
             }
 
             setPersistedServerPath(activePath.isEmpty() ? null : activePath);
@@ -457,13 +482,18 @@ final class WebUpdater {
         thread.start();
     }
 
-    private void awaitBootPrune() {
+    private void awaitBootPrune(Op op) throws OtaException {
         Thread thread = bootPruneThread;
         if (thread == null || thread == Thread.currentThread()) return;
-        try {
-            thread.join(15000);
-        } catch (InterruptedException ignored) {
-            Thread.currentThread().interrupt();
+        for (;;) {
+            checkCancelled(op);
+            try {
+                thread.join(100);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            if (!thread.isAlive()) return;
         }
     }
 
@@ -477,6 +507,7 @@ final class WebUpdater {
                 return;
             }
             op = new Op();
+            op.epoch = stateEpoch;
             currentOp = op;
         }
         new Thread(() -> {
@@ -515,11 +546,20 @@ final class WebUpdater {
             verifySignature(manifest);
             String decision;
             synchronized (lock) {
+                if (op.epoch != stateEpoch) {
+                    throw new OtaException("CANCELLED", "Update was cancelled");
+                }
                 decision = decideLocked(manifest);
             }
             if ("available".equals(decision)) {
                 stageBundle(op, manifest);
-                result = buildResult("ready", null, null);
+                synchronized (lock) {
+                    if (op.cancelled.get() || op.epoch != stateEpoch) {
+                        result = buildResult("error", "Update was cancelled", "CANCELLED");
+                    } else {
+                        result = buildResult("ready", null, null);
+                    }
+                }
             } else {
                 result = buildResult(decision, null, null);
             }
@@ -527,21 +567,30 @@ final class WebUpdater {
             result = errorResult(op, ex);
         }
 
-        if (auto && !op.cancelled.get() && !"CANCELLED".equals(result.optString("code", ""))) {
+        if (auto) {
             String status = result.optString("status", "error");
-            SharedPreferences.Editor editor = prefs().edit();
-            if ("up-to-date".equals(status) || "ready".equals(status)) {
-                editor.putLong("lastCheckedAt", System.currentTimeMillis()).remove("retryAfter");
-            } else if (
-                "error".equals(status) ||
-                "rolled-back".equals(status) ||
-                "needs-app-update".equals(status)
-            ) {
-                editor.putLong("retryAfter", System.currentTimeMillis() + ERROR_RETRY_MS);
-            } else {
-                return result;
+            synchronized (lock) {
+                if (
+                    op.cancelled.get() ||
+                    op.epoch != stateEpoch ||
+                    "CANCELLED".equals(result.optString("code", ""))
+                ) {
+                    return result;
+                }
+                SharedPreferences.Editor editor = prefs().edit();
+                if (
+                    "up-to-date".equals(status) ||
+                    "ready".equals(status) ||
+                    "needs-app-update".equals(status)
+                ) {
+                    editor.putLong("lastCheckedAt", System.currentTimeMillis()).remove("retryAfter");
+                } else if ("error".equals(status) || "rolled-back".equals(status)) {
+                    editor.putLong("retryAfter", System.currentTimeMillis() + ERROR_RETRY_MS);
+                } else {
+                    return result;
+                }
+                editor.commit();
             }
-            editor.commit();
         }
         return result;
     }
@@ -834,7 +883,7 @@ final class WebUpdater {
                 currentBuild = activeManifest.optInt("buildNumber", currentBuild);
             }
         }
-        if (manifest.optInt("buildNumber", 0) < currentBuild) return "up-to-date";
+        if (manifest.optInt("buildNumber", 0) <= currentBuild) return "up-to-date";
         if (failedIds().contains(manifestId)) return "rolled-back";
         if (pendingReady) return "ready";
         if (manifest.optInt("dbVersion", -1) != bundledDbVersion()) return "needs-app-update";
@@ -853,7 +902,7 @@ final class WebUpdater {
         File staging = null;
         File zip = null;
         try {
-            awaitBootPrune();
+            awaitBootPrune(op);
             checkCancelled(op);
             String bundleId = manifest.optString("bundleId", "");
             String url = manifest.optString("url", "");
@@ -863,9 +912,28 @@ final class WebUpdater {
                 throw new OtaException("ROLLED_BACK", "Bundle was rolled back earlier");
             }
 
-            zip = File.createTempFile("web-bundle-", ".zip", context.getCacheDir());
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long downloaded = downloadTo(op, new URL(url), zip, digest, expectedBytes);
+            try {
+                zip = File.createTempFile("web-bundle-", ".zip", context.getCacheDir());
+            } catch (IOException ex) {
+                throw new OtaException("INSTALL_FAILED", "Could not create temp file");
+            }
+            MessageDigest digest;
+            try {
+                digest = MessageDigest.getInstance("SHA-256");
+            } catch (Exception ex) {
+                throw new OtaException("INSTALL_FAILED", "Could not hash bundle");
+            }
+            long downloaded;
+            try {
+                downloaded = downloadTo(op, new URL(url), zip, digest, expectedBytes);
+            } catch (OtaException ex) {
+                throw ex;
+            } catch (IOException ex) {
+                if (op.cancelled.get()) {
+                    throw new OtaException("CANCELLED", "Update was cancelled");
+                }
+                throw new OtaException("DOWNLOAD_FAILED", "Could not download bundle: " + ex.getMessage());
+            }
             checkCancelled(op);
             if (downloaded != expectedBytes) {
                 throw new OtaException("SIZE_MISMATCH", "Bundle size mismatch");
@@ -879,8 +947,26 @@ final class WebUpdater {
             if (!staging.mkdirs()) {
                 throw new OtaException("INSTALL_FAILED", "Could not create staging directory");
             }
-            unzip(op, zip, staging);
-            ensureCoreData(op, staging);
+            try {
+                unzip(op, zip, staging);
+            } catch (OtaException ex) {
+                throw ex;
+            } catch (IOException ex) {
+                if (op.cancelled.get()) {
+                    throw new OtaException("CANCELLED", "Update was cancelled");
+                }
+                throw new OtaException("INVALID_BUNDLE", "Could not extract bundle: " + ex.getMessage());
+            }
+            try {
+                ensureCoreData(op, staging);
+            } catch (OtaException ex) {
+                throw ex;
+            } catch (IOException ex) {
+                if (op.cancelled.get()) {
+                    throw new OtaException("CANCELLED", "Update was cancelled");
+                }
+                throw new OtaException("INSTALL_FAILED", "Could not install core dictionary: " + ex.getMessage());
+            }
             checkCancelled(op);
             if (!new File(staging, "index.html").isFile()) {
                 throw new OtaException("INVALID_BUNDLE", "Bundle has no index.html");
@@ -896,6 +982,9 @@ final class WebUpdater {
             }
             synchronized (lock) {
                 checkCancelled(op);
+                if (op.epoch != stateEpoch) {
+                    throw new OtaException("CANCELLED", "Update was cancelled");
+                }
                 if (failedIds().contains(bundleId)) {
                     throw new OtaException("ROLLED_BACK", "Bundle was rolled back earlier");
                 }
@@ -909,10 +998,10 @@ final class WebUpdater {
         } catch (OtaException ex) {
             throw ex;
         } catch (Exception ex) {
-            if (op.cancelled.get()) {
+            if (op.cancelled.get() || op.epoch != stateEpoch) {
                 throw new OtaException("CANCELLED", "Update was cancelled");
             }
-            throw new OtaException("DOWNLOAD_FAILED", "Could not download bundle: " + ex.getMessage());
+            throw new OtaException("INSTALL_FAILED", "Could not install bundle: " + ex.getMessage());
         } finally {
             if (staging != null) deleteRecursive(staging);
             if (zip != null) zip.delete();
@@ -1210,6 +1299,7 @@ final class WebUpdater {
     /** Returns true while the serving bundle still needs its healthy mark. */
     boolean markHealthy(String servedPath) {
         synchronized (lock) {
+            if (isFdroidInstall()) return false;
             SharedPreferences p = prefs();
             String activeId = p.getString("activeId", "");
             String pendingId = p.getString("pendingId", "");
@@ -1250,6 +1340,7 @@ final class WebUpdater {
 
     void reset() {
         synchronized (lock) {
+            stateEpoch++;
             if (currentOp != null) currentOp.cancel();
             SharedPreferences p = prefs();
             String activeId = p.getString("activeId", "");

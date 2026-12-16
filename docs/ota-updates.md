@@ -44,7 +44,9 @@ when a new APK is installed.
   verification, compatibility decision, download/unzip/staging, activation,
   health marking, restart, reset, throttling and pruning.
 - `MainActivity` only calls `WebUpdater.get(this).prepare()` before Capacitor
-  loads the WebView.
+  loads the WebView; preparation is once per process so Activity recreation
+  cannot consume another boot attempt or prune an active staging directory.
+  F-Droid installs clear OTA state and always serve the APK baseline.
 - `WebBundlePlugin.java` is a thin bridge exposing `getState`, `check`,
   `autoCheck`, `markHealthy`, `restart` and `reset`.
 - `check`/`autoCheck` fetch `latest.json` over `HttpsURLConnection` (15 s
@@ -68,8 +70,9 @@ when a new APK is installed.
 - Auto-check applies the 12 h throttle and 15 min error/rollback backoff in
   native prefs before any network call, skips metered/Wi-Fi-only mismatches
   through `ConnectivityManager`, and clears the throttle on rollback or reset.
-  A manifest compatibility check only runs for newer bundles, so a newer APK
-  never reports an older `latest.json` as "needs a newer app".
+  `needs-app-update` uses the normal 12 h throttle; rollback or reset clears
+  the throttle. A manifest compatibility check only runs for newer bundles, so
+  a newer APK never reports an older `latest.json` as "needs a newer app".
 - An unusable active bundle discovered at boot is added to `failedIds` before
   falling back, so a deterministically bad bundle is not downloaded every
   launch. Obsolete bundle dirs and stale staging/temp files are pruned at boot
@@ -117,7 +120,8 @@ when a new APK is installed.
   the Vite bundle descriptor.
 - `src/App.tsx`: after initialization succeeds it waits for a 2 s error-free
   window, awaits `markWebBundleHealthy()`, then starts the background
-  auto-check.
+  auto-check. Core-dictionary install failure is surfaced in the UI but is
+  non-fatal (the data ships in the APK, not the bundle).
 - Settings → App updates: shows app/interface versions, toggles auto-update
   and Wi-Fi-only downloads, lets the user check now, restart to apply a staged
   bundle, or return to the built-in version.

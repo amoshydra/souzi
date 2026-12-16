@@ -106,7 +106,10 @@ export async function markWebBundleHealthy(): Promise<void> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const result = await WebBundle.markHealthy();
-      if (!result?.pending) return;
+      if (!result?.pending) {
+        notifyOtaState();
+        return;
+      }
     } catch {
       // Retry once below.
     }
@@ -139,6 +142,7 @@ export function checkForWebUpdate(): Promise<OtaCheckResult> {
 export async function applyPendingWebUpdate(): Promise<boolean> {
   if (!isOtaSupported()) return false;
   const { reloaded } = await WebBundle.restart();
+  notifyOtaState();
   return reloaded;
 }
 

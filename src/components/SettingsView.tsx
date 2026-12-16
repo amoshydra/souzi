@@ -88,30 +88,33 @@ export function SettingsView({
     setOtaBusy(true);
     setOtaError(false);
     setOtaMessage(t("settings.updatesChecking"));
-    const result: OtaCheckResult = await checkForWebUpdate();
-    setOtaBusy(false);
-    if (result.status === "unsupported" || result.status === "skipped") {
-      setOtaMessage(null);
-      return;
-    }
-    if ("state" in result && result.state) setBundle(result.state);
-    switch (result.status) {
-      case "up-to-date":
-        setOtaMessage(t("settings.updatesUpToDate"));
-        break;
-      case "ready":
-        setOtaMessage(t("settings.updatesReady"));
-        break;
-      case "needs-app-update":
-        setOtaMessage(t("settings.updatesAppNeeded"));
-        break;
-      case "rolled-back":
-        setOtaMessage(t("settings.updatesRolledBack"));
-        break;
-      case "error":
-        setOtaError(true);
-        setOtaMessage(t("settings.updatesError"));
-        break;
+    try {
+      const result: OtaCheckResult = await checkForWebUpdate();
+      if (result.status === "unsupported" || result.status === "skipped") {
+        setOtaMessage(null);
+        return;
+      }
+      if ("state" in result && result.state) setBundle(result.state);
+      switch (result.status) {
+        case "up-to-date":
+          setOtaMessage(t("settings.updatesUpToDate"));
+          break;
+        case "ready":
+          setOtaMessage(t("settings.updatesReady"));
+          break;
+        case "needs-app-update":
+          setOtaMessage(t("settings.updatesAppNeeded"));
+          break;
+        case "rolled-back":
+          setOtaMessage(t("settings.updatesRolledBack"));
+          break;
+        case "error":
+          setOtaError(true);
+          setOtaMessage(t("settings.updatesError"));
+          break;
+      }
+    } finally {
+      setOtaBusy(false);
     }
   };
 
@@ -119,7 +122,12 @@ export function SettingsView({
     setOtaBusy(true);
     try {
       const reloading = await applyPendingWebUpdate();
-      if (!reloading) setOtaBusy(false);
+      if (!reloading) {
+        setOtaBusy(false);
+        const next = await getWebBundleState();
+        if (next) setBundle(next);
+        setOtaMessage(null);
+      }
     } catch {
       setOtaBusy(false);
       setOtaError(true);
@@ -132,6 +140,8 @@ export function SettingsView({
     setOtaBusy(true);
     try {
       await resetToBundledWeb();
+      setOtaMessage(null);
+      setOtaError(false);
       setOtaBusy(false);
     } catch {
       setOtaBusy(false);
