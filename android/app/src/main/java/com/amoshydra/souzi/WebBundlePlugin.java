@@ -71,6 +71,8 @@ public class WebBundlePlugin extends Plugin {
 
     private final Object bundleLock = new Object();
     private final AtomicBoolean stagingInFlight = new AtomicBoolean(false);
+    private volatile boolean cancelRequested = false;
+    private volatile HttpURLConnection activeConnection = null;
 
     private SharedPreferences state() {
         return getContext().getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
@@ -113,6 +115,21 @@ public class WebBundlePlugin extends Plugin {
 
     private String bundledBuiltAt() {
         return bundledManifest().optString("builtAt", "");
+    }
+
+    private int currentBuildNumber() {
+        int bundled = bundledManifest().optInt("buildNumber", 0);
+        SharedPreferences prefs = state();
+        String activeId = prefs.getString("activeId", "");
+        String activePath = prefs.getString("activePath", "");
+        if (!activeId.isEmpty() && !activePath.isEmpty()) {
+            File dir = new File(activePath);
+            if (isUsableBundle(dir, activeId)) {
+                JSONObject manifest = readBundleManifest(dir);
+                if (manifest != null) return manifest.optInt("buildNumber", bundled);
+            }
+        }
+        return bundled;
     }
 
     private JSONObject readBundleManifest(File dir) {
@@ -285,6 +302,10 @@ public class WebBundlePlugin extends Plugin {
             call.reject("Bundle data schema does not match the app", "INCOMPATIBLE");
             return;
         }
+        if (buildNumber < currentBuildNumber()) {
+            call.reject("Bundle is older than the current build", "STALE");
+            return;
+        }
         if (!isValidSha256(expectedSha)) {
             call.reject("Invalid checksum", "INVALID_ARGS");
             return;
@@ -314,6 +335,7 @@ public class WebBundlePlugin extends Plugin {
                 return;
             }
             cleanStagingDirs();
+            cancelRequested = false;
             stagingInFlight.set(true);
         }
         final int bytes = expectedBytes;
@@ -488,10 +510,18 @@ public class WebBundlePlugin extends Plugin {
                 return;
             }
 
+            if (cancelRequested || state().getInt("epoch", 0) != epoch) {
+                rejectFromWorker(call, "Update was cancelled", "CANCELLED");
+                return;
+            }
             File cacheDir = getContext().getCacheDir();
             zip = File.createTempFile("web-bundle-", ".zip", cacheDir);
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long downloaded = downloadTo(remote, zip, digest, expectedBytes);
+            if (cancelRequested || state().getInt("epoch", 0) != epoch) {
+                rejectFromWorker(call, "Update was cancelled", "CANCELLED");
+                return;
+            }
             if (downloaded != expectedBytes) {
                 rejectFromWorker(call, "Bundle size mismatch", "SIZE_MISMATCH");
                 return;
@@ -548,8 +578,13 @@ public class WebBundlePlugin extends Plugin {
             result.put("sha256", actualSha);
             resolveFromWorker(call, result);
         } catch (Exception ex) {
-            rejectFromWorker(call, "Could not download bundle: " + ex.getMessage(), "DOWNLOAD_FAILED");
+            if (cancelRequested || state().getInt("epoch", 0) != epoch) {
+                rejectFromWorker(call, "Update was cancelled", "CANCELLED");
+            } else {
+                rejectFromWorker(call, "Could not download bundle: " + ex.getMessage(), "DOWNLOAD_FAILED");
+            }
         } finally {
+            activeConnection = null;
             if (staging != null) deleteRecursive(staging);
             if (zip != null) zip.delete();
             stagingInFlight.set(false);
@@ -624,12 +659,22 @@ public class WebBundlePlugin extends Plugin {
     }
 
     private void copyAssetToFile(String assetPath, File target) throws IOException {
-        FileOutputStream fos = new FileOutputStream(target);
-        try (InputStream in = new BufferedInputStream(getContext().getAssets().open(assetPath));
-             BufferedOutputStream out = new BufferedOutputStream(fos)) {
-            copyStream(in, out);
-            out.flush();
-            fos.getFD().sync();
+        InputStream raw = getContext().getAssets().open(assetPath);
+        writeSynced(raw, target);
+    }
+
+    private static void writeSynced(InputStream raw, File target) throws IOException {
+        try (InputStream in = new BufferedInputStream(raw)) {
+            FileOutputStream fos = new FileOutputStream(target);
+            boolean ok = false;
+            try (BufferedOutputStream out = new BufferedOutputStream(fos)) {
+                copyStream(in, out);
+                out.flush();
+                fos.getFD().sync();
+                ok = true;
+            } finally {
+                if (!ok) target.delete();
+            }
         }
     }
 
@@ -653,12 +698,8 @@ public class WebBundlePlugin extends Plugin {
     }
 
     private static void copyOneFile(File source, File target) throws IOException {
-        FileOutputStream fos = new FileOutputStream(target);
-        try (InputStream in = new BufferedInputStream(new FileInputStream(source));
-             BufferedOutputStream out = new BufferedOutputStream(fos)) {
-            copyStream(in, out);
-            out.flush();
-            fos.getFD().sync();
+        try (InputStream raw = new FileInputStream(source)) {
+            writeSynced(raw, target);
         }
     }
 
@@ -671,7 +712,9 @@ public class WebBundlePlugin extends Plugin {
     private long downloadTo(URL url, File target, MessageDigest digest, int expectedBytes) throws IOException {
         URL current = url;
         for (int hop = 0; hop <= 5; hop++) {
+            if (cancelRequested) throw new IOException("cancelled");
             HttpURLConnection connection = (HttpURLConnection) current.openConnection();
+            activeConnection = connection;
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(30000);
             connection.setInstanceFollowRedirects(false);
@@ -681,11 +724,18 @@ public class WebBundlePlugin extends Plugin {
                 status = connection.getResponseCode();
             } catch (IOException ex) {
                 connection.disconnect();
+                activeConnection = null;
                 throw ex;
             }
             if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                if (cancelRequested) {
+                    connection.disconnect();
+                    activeConnection = null;
+                    throw new IOException("cancelled");
+                }
                 String location = connection.getHeaderField("Location");
                 connection.disconnect();
+                activeConnection = null;
                 if (location == null || location.isEmpty()) {
                     throw new IOException("redirect without location");
                 }
@@ -707,6 +757,7 @@ public class WebBundlePlugin extends Plugin {
                 byte[] buffer = new byte[16384];
                 int read;
                 while ((read = in.read(buffer)) != -1) {
+                    if (cancelRequested) throw new IOException("cancelled");
                     if (System.currentTimeMillis() > deadline) {
                         throw new IOException("download timed out");
                     }
@@ -719,6 +770,7 @@ public class WebBundlePlugin extends Plugin {
                 }
             } finally {
                 connection.disconnect();
+                if (activeConnection == connection) activeConnection = null;
             }
             return total;
         }
@@ -827,6 +879,12 @@ public class WebBundlePlugin extends Plugin {
                 call.reject("Bundle is not installed or incompatible", "NOT_STAGED");
                 return;
             }
+            JSONObject bundleManifest = readBundleManifest(dir);
+            int bundleBuild = bundleManifest == null ? -1 : bundleManifest.optInt("buildNumber", -1);
+            if (bundleBuild < currentBuildNumber()) {
+                call.reject("Bundle is older than the current build", "STALE");
+                return;
+            }
             SharedPreferences prefs = state();
             String currentPath = prefs.getString("activePath", "");
             String currentId = prefs.getString("activeId", "");
@@ -915,7 +973,17 @@ public class WebBundlePlugin extends Plugin {
             call.reject("Updates are handled by F-Droid", "DISABLED");
             return;
         }
+        cancelRequested = true;
+        HttpURLConnection active = activeConnection;
+        if (active != null) {
+            try {
+                active.disconnect();
+            } catch (Exception ignored) {
+                // Best-effort cancel.
+            }
+        }
         synchronized (bundleLock) {
+            stagingInFlight.set(false);
             SharedPreferences prefs = state();
             String activeId = prefs.getString("activeId", "");
             addFailed(activeId);

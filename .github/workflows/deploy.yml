@@ -129,16 +129,25 @@ jobs:
           # Copy just the freshly built web assets in.
           cp -a dist-pages/. "$site_dir"/
 
-          # Add the signed Android web bundle, keeping the current bundle
-          # plus four previous ones in explicit publish order.
+          # Add the signed Android web bundle unless a newer build is
+          # already published (e.g. an old workflow re-run).
           if [ -f ota-out/latest.json ]; then
-            mkdir -p "$site_dir/android/bundles"
-            cp -a ota-out/bundles/. "$site_dir/android/bundles/"
-            cp ota-out/latest.json "$site_dir/android/latest.json"
-            python3 scripts/prune-web-bundles.py \
-              "$site_dir/android/bundles" \
-              "$site_dir/android/index.json" \
-              ota-out/latest.json 5
+            new_build="$(python3 -c 'import json; print(int(json.load(open("ota-out/latest.json")).get("buildNumber", 0)))')"
+            old_build="0"
+            if [ -f "$site_dir/android/latest.json" ]; then
+              old_build="$(python3 -c 'import json; print(int(json.load(open("'"$site_dir/android/latest.json"'")).get("buildNumber", 0)))')"
+            fi
+            if [ "$new_build" -lt "$old_build" ]; then
+              echo "::warning::Skipping OTA publish: build $new_build is older than published $old_build."
+            else
+              mkdir -p "$site_dir/android/bundles"
+              cp -a ota-out/bundles/. "$site_dir/android/bundles/"
+              cp ota-out/latest.json "$site_dir/android/latest.json"
+              python3 scripts/prune-web-bundles.py \
+                "$site_dir/android/bundles" \
+                "$site_dir/android/index.json" \
+                ota-out/latest.json 5
+            fi
           fi
 
           # Build the commit without ever checking out gh-pages in this

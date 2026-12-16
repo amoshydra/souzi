@@ -88,7 +88,7 @@ const bundleUrlBase = new URL(urlBase);
 if (
   bundleUrlBase.protocol !== "https:" ||
   bundleUrlBase.hostname !== "amoshydra.github.io" ||
-  !bundleUrlBase.pathname.startsWith("/souzi/android/bundles")
+  bundleUrlBase.pathname.replace(/\/+$/, "") !== "/souzi/android/bundles"
 ) {
   console.error(`Disallowed OTA_BUNDLE_URL_BASE: ${urlBase}`);
   process.exit(1);
@@ -127,23 +127,13 @@ if (derivedSpki !== PINNED_PUBLIC_KEY_SPKI_B64) {
   process.exit(1);
 }
 
-if (
-  process.env.OTA_MIN_NATIVE_VERSION_CODE &&
-  Number(process.env.OTA_MIN_NATIVE_VERSION_CODE) !==
-    Number(bundleInfo.minNativeVersionCode || 0)
-) {
-  console.error(
-    "OTA_MIN_NATIVE_VERSION_CODE does not match WEB_MIN_NATIVE_VERSION_CODE baked into the bundle",
-  );
-  process.exit(1);
-}
 const minNativeVersionCode = Number(bundleInfo.minNativeVersionCode || 0);
 if (
   !Number.isInteger(minNativeVersionCode) ||
   minNativeVersionCode < 0 ||
   minNativeVersionCode > 2147483647
 ) {
-  console.error("Invalid OTA_MIN_NATIVE_VERSION_CODE");
+  console.error("Invalid minNativeVersionCode");
   process.exit(1);
 }
 const keyId = process.env.OTA_KEY_ID || OTA_KEY_ID;

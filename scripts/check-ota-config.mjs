@@ -124,6 +124,21 @@ if (!java.includes(`ALLOWED_HOST = "${tsHost}"`)) {
   process.exit(1);
 }
 
+
+const tsSchema = match(ts, /OTA_SCHEMA\s*=\s*(\d+)/, "TS schema");
+if (tsSchema !== "1" || !java.includes("schema != 1") || !script.includes("bundleInfo.schema !== 1")) {
+  console.error("OTA schema constants do not match");
+  process.exit(1);
+}
+if (
+  !webUpdate.includes('"/souzi/android/bundles/"') ||
+  !java.includes('"/souzi/android/bundles/"') ||
+  !script.includes('"/souzi/android/bundles"')
+) {
+  console.error("OTA bundle URL path constants do not match");
+  process.exit(1);
+}
+
 console.log(
   "OTA config copies match:",
   tsKeyId,

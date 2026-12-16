@@ -137,19 +137,32 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void pruneBundlesAtBoot(String activeId, String previousId) {
+        List<File> stale = new ArrayList<>();
         File dir = bundlesDir();
         File[] children = dir.listFiles();
-        if (children == null) return;
-        List<File> stale = new ArrayList<>();
-        for (File child : children) {
-            String name = child.getName();
-            if (name.endsWith(".staging")) {
-                stale.add(child);
-                continue;
+        if (children != null) {
+            for (File child : children) {
+                String name = child.getName();
+                if (name.endsWith(".staging")) {
+                    stale.add(child);
+                    continue;
+                }
+                if (!isSafeBundlePath(child.getAbsolutePath())) continue;
+                if (!name.equals(activeId) && !name.equals(previousId)) {
+                    stale.add(child);
+                }
             }
-            if (!isSafeBundlePath(child.getAbsolutePath())) continue;
-            if (!name.equals(activeId) && !name.equals(previousId)) {
-                stale.add(child);
+        }
+        File[] cacheFiles = getCacheDir().listFiles();
+        if (cacheFiles != null) {
+            for (File file : cacheFiles) {
+                if (
+                    file.isFile() &&
+                    file.getName().startsWith("web-bundle-") &&
+                    file.getName().endsWith(".zip")
+                ) {
+                    stale.add(file);
+                }
             }
         }
         if (stale.isEmpty()) return;

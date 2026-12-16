@@ -271,8 +271,36 @@ export async function fetchOtaManifest(
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`manifest HTTP ${response.status}`);
-    const text = await response.text();
-    if (text.length > MAX_MANIFEST_BYTES) throw new Error("manifest is too large");
+    const lengthHeader = Number(response.headers.get("content-length") ?? 0);
+    if (lengthHeader > MAX_MANIFEST_BYTES) throw new Error("manifest is too large");
+    let text: string;
+    if (response.body && typeof response.body.getReader === "function") {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_MANIFEST_BYTES) {
+          controller.abort();
+          throw new Error("manifest is too large");
+        }
+        chunks.push(value);
+      }
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      text = new TextDecoder().decode(merged);
+    } else {
+      text = await response.text();
+      if (new TextEncoder().encode(text).byteLength > MAX_MANIFEST_BYTES) {
+        throw new Error("manifest is too large");
+      }
+    }
     let value: unknown;
     try {
       value = JSON.parse(text);
@@ -433,8 +461,8 @@ export async function resetToBundledWeb(): Promise<void> {
   } catch {
     // Ignore unavailable storage.
   }
-  notifyOtaState();
   await WebBundle.reset();
+  notifyOtaState();
 }
 
 /** Background check at most once per interval. Never throws. */
@@ -464,8 +492,13 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
       localStorage.setItem(CHECKED_AT_KEY, String(Date.now()));
       localStorage.removeItem(RETRY_AFTER_KEY);
       notifyOtaState();
-    } else if (result.status === "error") {
-      // Back off after transient failures instead of retrying on every launch.
+    } else if (
+      result.status === "error" ||
+      result.status === "rolled-back" ||
+      result.status === "needs-app-update"
+    ) {
+      // Back off after transient or terminal states instead of retrying on
+      // every launch; reset clears this for immediate rechecks.
       localStorage.setItem(RETRY_AFTER_KEY, String(Date.now() + ERROR_RETRY_MS));
     }
     return result;

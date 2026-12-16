@@ -160,6 +160,7 @@ export default function App() {
   const navRef = useRef<NavigationState>(createInitialNavigation(route));
   const [activeTab, setActiveTab] = useState<Tab>(navRef.current.activeTab);
   const [ready, setReady] = useState(false);
+  const [bootOk, setBootOk] = useState(false);
   const [meta, setMeta] = useState<DictionaryMeta | null>(null);
   const [index, setIndex] = useState<SearchIndex | null>(null);
   const [favorites, setFavorites] = useState<UserWord[]>([]);
@@ -403,6 +404,7 @@ export default function App() {
         englishIsCurrent ? "ready" : englishFailed ? "error" : "idle",
       );
       setSetupMode(setupChoice === null && !chineseIsReady);
+      setBootOk(true);
       setReady(true);
 
       navigator.storage?.persist?.().catch(() => {
@@ -423,9 +425,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Consider the bundle healthy only after the shell has stayed mounted for
-    // a short error-free window. A broken lazy chunk or runtime exception
-    // before then leaves the pending bundle eligible for rollback.
+    if (!ready || !bootOk) return;
+    // Consider the bundle healthy only after initialization succeeded and the
+    // shell has stayed error-free for a short window. A failed or hanging
+    // init leaves the pending bundle eligible for rollback.
     let hadError = false;
     const fail = () => {
       hadError = true;
@@ -440,16 +443,16 @@ export default function App() {
       window.removeEventListener("error", fail);
       window.removeEventListener("unhandledrejection", fail);
     };
-  }, []);
+  }, [ready, bootOk]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !bootOk) return;
     // Check for a newer bundle in the background after first paint.
     const timer = window.setTimeout(() => {
       void autoCheckForWebUpdate();
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, [ready, bootOk]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;

@@ -182,3 +182,24 @@ until they are updated.
 - Background downloads run while the app is open. Moving staging to
   WorkManager (so a download can finish after the Activity dies) is the next
   step if needed.
+
+## Resilience notes
+
+- Health marking happens only after initialization succeeds (`ready`) and a
+  2 second error-free window. Initialization failures or hangs leave the
+  pending bundle eligible for rollback and fall back to the setup screen.
+- `reset()` disconnects the active HTTP request, cancels the stage worker and
+  releases the staging flag. Workers check the reset epoch and cancellation
+  flag while reading and before swapping. Native `stage`/`activate` enforce
+  the build-number downgrade guard.
+- The core dictionary is hard-linked from a usable active bundle when
+  possible; extracted files and copied assets are fsynced.
+- Boot cleanup removes stale staging directories and temp zip files on a
+  background thread.
+- Auto-check applies the 12 hour throttle before the connectivity probe,
+  ignores future timestamps from clock changes, and applies a 15 minute
+  backoff after errors, rollbacks or app-update-required results; reset clears
+  it. Manifest responses are streamed with a 64 KB cap.
+- A CI signing failure warns and deploys the site without an OTA update. The
+  deploy refuses to publish a bundle whose build number is lower than the
+  already published `latest.json`.
