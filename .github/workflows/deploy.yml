@@ -53,7 +53,7 @@ jobs:
       - name: Build Android web bundle
         if: github.ref == 'refs/heads/main'
         run: |
-          WEB_BUNDLE_ID="web-${GITHUB_SHA::7}" \
+          WEB_BUNDLE_ID="web-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" \
           WEB_GIT_SHA="${GITHUB_SHA}" \
           WEB_BUILT_AT="$(git show -s --format=%cI HEAD)" \
           WEB_BUILD_NUMBER="${GITHUB_RUN_NUMBER}" \
@@ -70,8 +70,12 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          node scripts/publish-web-bundle.mjs --dist dist-android --out ota-out
-          echo "published=true" >> "$GITHUB_OUTPUT"
+          if node scripts/publish-web-bundle.mjs --dist dist-android --out ota-out; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::OTA bundle signing failed; deploying the site without an update."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload web update bundle
         if: github.ref == 'refs/heads/main' && steps.ota.outputs.published == 'true'
@@ -194,9 +198,10 @@ jobs:
 
       - name: Build web assets (root base for Capacitor)
         run: |
-          WEB_BUNDLE_ID="web-${GITHUB_SHA::7}" \
+          WEB_BUNDLE_ID="web-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}" \
           WEB_GIT_SHA="${GITHUB_SHA}" \
           WEB_BUILT_AT="$(git show -s --format=%cI HEAD)" \
+          WEB_BUILD_NUMBER="${GITHUB_RUN_NUMBER}" \
           pnpm build
 
       - name: Sync Capacitor

@@ -102,7 +102,7 @@ public class MainActivity extends BridgeActivity {
 
         if (!activeId.isEmpty() && activeId.equals(pendingId)) {
             int attempts = state.getInt("pendingAttempts", 0);
-            if (attempts >= 1) {
+            if (attempts >= 2) {
                 // The bundle never reported a healthy boot. Put it on the
                 // blocklist, remove it, and fall back to the previous bundle
                 // or the APK baseline.
@@ -140,17 +140,23 @@ public class MainActivity extends BridgeActivity {
         File dir = bundlesDir();
         File[] children = dir.listFiles();
         if (children == null) return;
+        List<File> stale = new ArrayList<>();
         for (File child : children) {
             String name = child.getName();
             if (name.endsWith(".staging")) {
-                deleteRecursive(child);
+                stale.add(child);
                 continue;
             }
             if (!isSafeBundlePath(child.getAbsolutePath())) continue;
             if (!name.equals(activeId) && !name.equals(previousId)) {
-                deleteRecursive(child);
+                stale.add(child);
             }
         }
+        if (stale.isEmpty()) return;
+        Thread cleanup = new Thread(() -> {
+            for (File file : stale) deleteRecursive(file);
+        }, "souzi-web-bundle-prune");
+        cleanup.start();
     }
 
     private File bundlesDir() {

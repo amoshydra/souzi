@@ -84,9 +84,35 @@ if (
   process.exit(1);
 }
 
+const bundleUrlBase = new URL(urlBase);
+if (
+  bundleUrlBase.protocol !== "https:" ||
+  bundleUrlBase.hostname !== "amoshydra.github.io" ||
+  !bundleUrlBase.pathname.startsWith("/souzi/android/bundles")
+) {
+  console.error(`Disallowed OTA_BUNDLE_URL_BASE: ${urlBase}`);
+  process.exit(1);
+}
+
 const buildNumber = Number(bundleInfo.buildNumber || 0);
 if (!Number.isInteger(buildNumber) || buildNumber < 1 || buildNumber > 2147483647) {
   console.error("dist/web-bundle.json has no valid buildNumber (set WEB_BUILD_NUMBER)");
+  process.exit(1);
+}
+if (
+  bundleInfo.schema !== 1 ||
+  typeof bundleInfo.version !== "string" ||
+  bundleInfo.version.length === 0 ||
+  typeof bundleInfo.gitSha !== "string" ||
+  bundleInfo.gitSha.length === 0 ||
+  typeof bundleInfo.builtAt !== "string" ||
+  bundleInfo.builtAt.length === 0 ||
+  !Number.isInteger(bundleInfo.minBridge) ||
+  bundleInfo.minBridge < 0 ||
+  !Number.isInteger(bundleInfo.dbVersion) ||
+  bundleInfo.dbVersion < 0
+) {
+  console.error("dist/web-bundle.json is missing required metadata");
   process.exit(1);
 }
 
@@ -132,7 +158,7 @@ const sha256 = createHash("sha256").update(zipBytes).digest("hex");
 const url = `${urlBase}/${bundleId}.zip`;
 
 const manifest = {
-  schema: 1,
+  schema: bundleInfo.schema,
   bundleId,
   version: bundleInfo.version,
   gitSha: bundleInfo.gitSha,

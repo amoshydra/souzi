@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.MessageDigest;
@@ -187,7 +188,7 @@ public class WebBundlePlugin extends Plugin {
             activeId.isEmpty() || !activePathSafe ? null : readBundleManifest(new File(activePath));
         JSObject result = new JSObject();
         result.put("activeId", activeId);
-        result.put("activePath", activePath);
+        result.put("activePath", activePathSafe ? activePath : "");
         result.put("previousId", prefs.getString("previousId", ""));
         result.put("pendingId", prefs.getString("pendingId", ""));
         result.put("bundledId", bundled.optString("bundleId", "builtin"));
@@ -317,10 +318,11 @@ public class WebBundlePlugin extends Plugin {
         }
         final int bytes = expectedBytes;
         final String manifestJson = manifest.toString();
+        final int epoch = state().getInt("epoch", 0);
         // Keep the download off Capacitor's shared plugin thread so streaming
         // and speech calls are not blocked while a bundle downloads.
         new Thread(
-            () -> stageBundle(call, remote, manifestJson, expectedSha, bytes),
+            () -> stageBundle(call, remote, manifestJson, expectedSha, bytes, epoch),
             "souzi-web-bundle-stage"
         ).start();
     }
@@ -475,7 +477,7 @@ public class WebBundlePlugin extends Plugin {
         call.resolve(result);
     }
 
-    private void stageBundle(PluginCall call, URL remote, String manifestJson, String expectedSha, int expectedBytes) {
+    private void stageBundle(PluginCall call, URL remote, String manifestJson, String expectedSha, int expectedBytes, int epoch) {
         File staging = null;
         File zip = null;
         try {
@@ -523,6 +525,10 @@ public class WebBundlePlugin extends Plugin {
                 return;
             }
             synchronized (bundleLock) {
+                if (state().getInt("epoch", 0) != epoch) {
+                    rejectFromWorker(call, "Update was cancelled by a reset", "CANCELLED");
+                    return;
+                }
                 if (failedIds().contains(bundleId)) {
                     rejectFromWorker(call, "Bundle was rolled back earlier", "ROLLED_BACK");
                     return;
@@ -583,53 +589,76 @@ public class WebBundlePlugin extends Plugin {
             return;
         }
 
+        String activeId = state().getString("activeId", "");
         String activePath = state().getString("activePath", "");
-        if (!activePath.isEmpty()) {
-            try {
-                File activeDir = new File(activePath);
-                if (isInsideBundlesDir(activeDir)) {
-                    File activeData = new File(activeDir, "data");
-                    File activeJson = new File(activeData, "ecdict-core.json");
-                    if (activeJson.isFile() && activeJson.length() > 0) {
-                        copyOneFile(activeJson, destJson);
-                        return;
-                    }
-                    File activeGz = new File(activeData, "ecdict-core.json.gz");
-                    if (activeGz.isFile() && activeGz.length() > 0) {
-                        copyOneFile(activeGz, destGz);
-                        return;
-                    }
+        if (!activeId.isEmpty() && !activePath.isEmpty()) {
+            File activeDir = new File(activePath);
+            if (isUsableBundle(activeDir, activeId)) {
+                File activeData = new File(activeDir, "data");
+                File activeJson = new File(activeData, "ecdict-core.json");
+                if (activeJson.isFile() && activeJson.length() > 0) {
+                    if (linkOrCopy(activeJson, destJson)) return;
                 }
-            } catch (IOException ignored) {
-                // Fall through to the APK asset.
+                File activeGz = new File(activeData, "ecdict-core.json.gz");
+                if (activeGz.isFile() && activeGz.length() > 0) {
+                    if (linkOrCopy(activeGz, destGz)) return;
+                }
             }
         }
 
         // Android asset packaging decompresses .gz and strips the suffix, so
         // release APKs ship public/data/ecdict-core.json. Newer/older toolchains
         // may still expose the .gz variant.
-        try (InputStream in = new BufferedInputStream(
-                 getContext().getAssets().open("public/data/ecdict-core.json"));
-             OutputStream out = new BufferedOutputStream(new FileOutputStream(destJson))) {
-            copyStream(in, out);
+        try {
+            copyAssetToFile("public/data/ecdict-core.json", destJson);
             return;
         } catch (IOException ignoredJson) {
             // Try the compressed asset name below.
         }
-        try (InputStream in = new BufferedInputStream(
-                 getContext().getAssets().open("public/data/ecdict-core.json.gz"));
-             OutputStream out = new BufferedOutputStream(new FileOutputStream(destGz))) {
-            copyStream(in, out);
+        try {
+            copyAssetToFile("public/data/ecdict-core.json.gz", destGz);
             return;
         } catch (IOException ignoredGz) {
             throw new IOException("Core dictionary asset is missing");
         }
     }
 
-    private static void copyOneFile(File source, File target) throws IOException {
-        try (InputStream in = new BufferedInputStream(new FileInputStream(source));
-             OutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
+    private void copyAssetToFile(String assetPath, File target) throws IOException {
+        FileOutputStream fos = new FileOutputStream(target);
+        try (InputStream in = new BufferedInputStream(getContext().getAssets().open(assetPath));
+             BufferedOutputStream out = new BufferedOutputStream(fos)) {
             copyStream(in, out);
+            out.flush();
+            fos.getFD().sync();
+        }
+    }
+
+    /**
+     * Share the core dictionary by hard link so each bundle does not carry a
+     * second uncompressed copy. Falls back to a durable copy if linking fails.
+     */
+    private boolean linkOrCopy(File source, File target) {
+        try {
+            Files.createLink(target.toPath(), source.toPath());
+            return true;
+        } catch (Exception ignored) {
+            // Fall through to a regular copy.
+        }
+        try {
+            copyOneFile(source, target);
+            return true;
+        } catch (IOException ex) {
+            return false;
+        }
+    }
+
+    private static void copyOneFile(File source, File target) throws IOException {
+        FileOutputStream fos = new FileOutputStream(target);
+        try (InputStream in = new BufferedInputStream(new FileInputStream(source));
+             BufferedOutputStream out = new BufferedOutputStream(fos)) {
+            copyStream(in, out);
+            out.flush();
+            fos.getFD().sync();
         }
     }
 
@@ -716,9 +745,12 @@ public class WebBundlePlugin extends Plugin {
 
     private void unzip(File zip, File dest) throws IOException {
         long total = 0;
+        int entries = 0;
         try (ZipInputStream zin = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
             ZipEntry entry;
             while ((entry = zin.getNextEntry()) != null) {
+                entries++;
+                if (entries > 5000) throw new IOException("Too many files in bundle");
                 String name = entry.getName().replace('\\', '/');
                 if (name.startsWith("/") || name.contains("../") || name.equals("..")) {
                     throw new IOException("Unsafe path in bundle");
@@ -735,7 +767,8 @@ public class WebBundlePlugin extends Plugin {
                 }
                 File parent = outFile.getParentFile();
                 if (parent != null && !parent.exists()) parent.mkdirs();
-                try (OutputStream out = new BufferedOutputStream(new FileOutputStream(outFile))) {
+                FileOutputStream fos = new FileOutputStream(outFile);
+                try (BufferedOutputStream out = new BufferedOutputStream(fos)) {
                     byte[] buffer = new byte[16384];
                     int read;
                     while ((read = zin.read(buffer)) != -1) {
@@ -743,6 +776,8 @@ public class WebBundlePlugin extends Plugin {
                         if (total > MAX_UNZIPPED_BYTES) throw new IOException("Bundle is too large");
                         out.write(buffer, 0, read);
                     }
+                    out.flush();
+                    fos.getFD().sync();
                 }
             }
         }
@@ -836,9 +871,13 @@ public class WebBundlePlugin extends Plugin {
             SharedPreferences prefs = state();
             String activeId = prefs.getString("activeId", "");
             String pendingId = prefs.getString("pendingId", "");
-            if (!activeId.isEmpty() && activeId.equals(pendingId)) {
+            String servedPath = getBridge() == null ? "" : getBridge().getServerBasePath();
+            String activePathPref = prefs.getString("activePath", "");
+            boolean servingPending =
+                servedPath != null && !servedPath.isEmpty() && servedPath.equals(activePathPref);
+            if (!activeId.isEmpty() && activeId.equals(pendingId) && servingPending) {
                 prefs.edit().remove("pendingId").putInt("pendingAttempts", 0).commit();
-                String activePath = prefs.getString("activePath", "");
+                String activePath = activePathPref;
                 try {
                     if (isInsideBundlesDir(new File(activePath))) {
                         setPersistedServerPath(activePath);
@@ -861,7 +900,7 @@ public class WebBundlePlugin extends Plugin {
         for (File child : children) {
             String name = child.getName();
             if (name.endsWith(".staging")) {
-                deleteRecursive(child);
+                if (!stagingInFlight.get()) deleteRecursive(child);
                 continue;
             }
             if (!name.equals(activeId) && !name.equals(previousId)) {
@@ -881,6 +920,7 @@ public class WebBundlePlugin extends Plugin {
             String activeId = prefs.getString("activeId", "");
             addFailed(activeId);
             SharedPreferences.Editor editor = prefs.edit();
+            editor.putInt("epoch", prefs.getInt("epoch", 0) + 1);
             editor.remove("activeId");
             editor.remove("activePath");
             editor.remove("previousId");
@@ -898,9 +938,11 @@ public class WebBundlePlugin extends Plugin {
     @PluginMethod
     public void clearFailed(PluginCall call) {
         String id = call.getString("bundleId", "");
-        Set<String> ids = new HashSet<>(failedIds());
-        ids.remove(id);
-        state().edit().putString("failedIds", String.join(",", ids)).apply();
+        synchronized (bundleLock) {
+            List<String> ids = failedIds();
+            ids.remove(id);
+            state().edit().putString("failedIds", String.join(",", ids)).commit();
+        }
         call.resolve();
     }
 }

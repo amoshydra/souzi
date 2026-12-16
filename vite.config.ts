@@ -47,6 +47,9 @@ export default defineConfig({
     {
       name: "emit-web-bundle",
       generateBundle() {
+        // The static Pages build has no native consumer; only root-based
+        // Capacitor/OTA builds carry the bundle descriptor.
+        if (base !== "/") return;
         const sha = process.env.WEB_GIT_SHA || gitShortSha();
         const info = {
           schema: 1,

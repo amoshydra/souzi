@@ -94,6 +94,36 @@ if (
   process.exit(1);
 }
 
+
+const tsManifestUrl = match(
+  ts,
+  /OTA_MANIFEST_URL\s*=\s*"([^"]+)"/,
+  "TS manifest URL",
+);
+const javaEndpoint = match(
+  java,
+  /BUNDLE_ENDPOINT\s*=\s*"([^"]+)"/,
+  "Java bundle endpoint",
+);
+if (tsManifestUrl !== javaEndpoint) {
+  console.error("OTA manifest endpoints do not match");
+  process.exit(1);
+}
+const tsBundleBase = match(
+  ts,
+  /OTA_BUNDLE_URL_BASE\s*=\s*"([^"]+)"/,
+  "TS bundle URL base",
+);
+if (!script.includes(tsBundleBase)) {
+  console.error("publish script bundle URL base does not match TS");
+  process.exit(1);
+}
+const tsHost = match(ts, /OTA_BUNDLE_HOST\s*=\s*"([^"]+)"/, "TS bundle host");
+if (!java.includes(`ALLOWED_HOST = "${tsHost}"`)) {
+  console.error("Java allowed host does not match TS bundle host");
+  process.exit(1);
+}
+
 console.log(
   "OTA config copies match:",
   tsKeyId,
@@ -101,4 +131,6 @@ console.log(
   tsBridge,
   "payload",
   tsFields.join(","),
+  "endpoint",
+  tsManifestUrl,
 );

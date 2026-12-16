@@ -85,6 +85,9 @@ type NativeWebBundlePlugin = {
 
 const WebBundle = registerPlugin<NativeWebBundlePlugin>("WebBundle");
 const CHECKED_AT_KEY = "souzi-ota-checked-at";
+const RETRY_AFTER_KEY = "souzi-ota-retry-after";
+const ERROR_RETRY_MS = 15 * 60 * 1000;
+const MAX_MANIFEST_BYTES = 64 * 1024;
 const AUTO_KEY = "souzi-ota-auto";
 const WIFI_ONLY_KEY = "souzi-ota-wifi-only";
 const FETCH_TIMEOUT_MS = 15000;
@@ -93,6 +96,7 @@ const BUNDLE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 const listeners = new Set<() => void>();
 let inFlight: Promise<OtaCheckResult> | null = null;
+let resetEpoch = 0;
 
 export function subscribeOtaState(listener: () => void): () => void {
   listeners.add(listener);
@@ -267,7 +271,14 @@ export async function fetchOtaManifest(
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`manifest HTTP ${response.status}`);
-    const value: unknown = await response.json();
+    const text = await response.text();
+    if (text.length > MAX_MANIFEST_BYTES) throw new Error("manifest is too large");
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      throw new Error("manifest is malformed");
+    }
     if (!isValidOtaManifest(value)) throw new Error("manifest is malformed");
     if (!(await verifyOtaManifest(value, publicKeySpkiB64))) {
       throw new Error("manifest signature is invalid");
@@ -351,6 +362,7 @@ async function runCheck(options?: {
   publicKeySpkiB64?: string;
   manifest?: OtaManifest;
 }): Promise<OtaCheckResult> {
+  const epoch = resetEpoch;
   try {
     const state = await WebBundle.getState();
     if (state.disabled) return { status: "unsupported" };
@@ -367,6 +379,7 @@ async function runCheck(options?: {
     ) {
       throw new Error("manifest signature is invalid");
     }
+    if (resetEpoch !== epoch) throw new Error("update cancelled");
 
     const decision = evaluateOtaManifest(manifest, state);
     if (decision === "rolled-back") {
@@ -391,6 +404,7 @@ async function runCheck(options?: {
     }
 
     await WebBundle.stage({ manifest });
+    if (resetEpoch !== epoch) throw new Error("update cancelled");
     await WebBundle.activate({ bundleId: manifest.bundleId, reload: false });
     const nextState = await WebBundle.getState();
     notifyOtaState();
@@ -412,8 +426,10 @@ export async function applyPendingWebUpdate(): Promise<boolean> {
 
 export async function resetToBundledWeb(): Promise<void> {
   if (!isOtaSupported()) return;
+  resetEpoch += 1;
   try {
     localStorage.removeItem(CHECKED_AT_KEY);
+    localStorage.removeItem(RETRY_AFTER_KEY);
   } catch {
     // Ignore unavailable storage.
   }
@@ -427,6 +443,14 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
   try {
     if (!loadOtaAuto()) return null;
     if (navigator.onLine === false) return null;
+    const now = Date.now();
+    const last = Number(localStorage.getItem(CHECKED_AT_KEY) ?? 0);
+    const elapsed = now - last;
+    if (Number.isFinite(last) && elapsed >= 0 && elapsed < OTA_CHECK_INTERVAL_MS) {
+      return null;
+    }
+    const retryAfter = Number(localStorage.getItem(RETRY_AFTER_KEY) ?? 0);
+    if (Number.isFinite(retryAfter) && now < retryAfter) return null;
     const state = await WebBundle.getState();
     if (state.disabled) return null;
     if (loadOtaWifiOnly()) {
@@ -435,16 +459,14 @@ export async function autoCheckForWebUpdate(): Promise<OtaCheckResult | null> {
         return null;
       }
     }
-    const last = Number(localStorage.getItem(CHECKED_AT_KEY) ?? 0);
-    if (Number.isFinite(last) && Date.now() - last < OTA_CHECK_INTERVAL_MS) {
-      return null;
-    }
     const result = await checkForWebUpdate({ download: true });
     if (result.status === "up-to-date" || result.status === "ready") {
-      // Only settled states suppress the next check; transient failures,
-      // rollbacks and app-update-required results retry on the next launch.
       localStorage.setItem(CHECKED_AT_KEY, String(Date.now()));
+      localStorage.removeItem(RETRY_AFTER_KEY);
       notifyOtaState();
+    } else if (result.status === "error") {
+      // Back off after transient failures instead of retrying on every launch.
+      localStorage.setItem(RETRY_AFTER_KEY, String(Date.now() + ERROR_RETRY_MS));
     }
     return result;
   } catch {

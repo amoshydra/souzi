@@ -14,10 +14,12 @@ APK. Native code (plugins, permissions, Java) still needs a normal APK release.
 - `scripts/publish-web-bundle.mjs` zips `dist`, hashes it, builds
   `latest.json` and signs it with ECDSA P-256. It refuses to publish unless
   the signing key matches the public key pinned in the app.
-- Bundle ids are `web-<short sha>`. Releases are ordered by a signed
-  `buildNumber` (the CI run number for published bundles, `0` for APK
-  baselines), not wall-clock timestamps, so skewed commit dates cannot stall
-  updates and older APK baselines still accept newer bundles.
+- Bundle ids are `web-<run>-<short sha>` so each run has an immutable URL.
+  Releases are ordered by a signed `buildNumber` (the CI run number, baked
+  into both published bundles and APK baselines), not wall-clock timestamps,
+  so skewed commit dates cannot stall updates and a fresh APK baseline never
+  downloads an older bundle. The static Pages build emits no bundle
+  descriptor.
 - `deploy-pages` publishes:
 
   ```
@@ -59,7 +61,19 @@ when a new APK is installed.
   fails the app falls back to the setup screen.
 - An unusable active bundle discovered at boot is added to `failedIds` before
   falling back, so a deterministically bad bundle is not downloaded every
-  launch. Obsolete bundle directories are pruned at boot.
+  launch. Obsolete bundle directories and stale staging/temp files are pruned
+  at boot on a background thread; pruning never deletes a staging directory
+  while a stage is in flight.
+- Extraction caps entry count (5,000) and bytes, fsyncs files, and records
+  only validated manifests. `reset()` increments a state epoch so an in-flight
+  download cannot rename or activate after the user returned to built-in
+  assets; JS also cancels its in-flight check.
+- `markHealthy()` only clears the pending flag when Capacitor's current server
+  path is the active bundle, so an old page cannot mark a not-yet-booted
+  staged bundle healthy.
+- If the core dictionary exists in the active bundle it is hard-linked into
+  the new stage (shared inode) and only copied from APK assets when there is
+  no usable active bundle.
 - The zip excludes only the core dictionary file (`data/ecdict-core.json.gz`
   or `.json`). On install the plugin copies the core dictionary from the
   active bundle or from the APK asset (`public/data/ecdict-core.json`; Android
@@ -78,9 +92,14 @@ when a new APK is installed.
   `versionCode` or `versionName` changes (matching Capacitor's own reset).
 - Reset blocklists the discarded bundle id, so the same build is not
   immediately reinstalled; a newer manifest id resumes updates.
-- A reload activation counts as the first boot attempt, so a broken
-  "Restart now" bundle rolls back on the next launch instead of being retried
-  twice.
+- A bundle gets two boot attempts before rollback (a reload activation counts
+  as the first), so a quick process kill during the health window does not
+  permanently blocklist a healthy bundle.
+- Auto-check applies the 12 h throttle before the native connectivity call,
+  ignores future timestamps from clock changes, and backs off 15 minutes after
+  transient errors; manifest responses are capped at 64 KB. A signing failure
+  in CI warns and deploys the site without an OTA update instead of failing
+  the Pages deployment.
 - Manifest compatibility is evaluated only for newer bundles, so a newer APK
   never reports an older `latest.json` as "needs a newer app".
 - Paths read from state prefs are checked to be inside `web-bundles` before
@@ -89,15 +108,15 @@ when a new APK is installed.
 - The Pages deploy keeps the bundle referenced by `latest.json` plus four
   previous bundles using an explicit `android/index.json` publish-order list;
   it no longer relies on filename sorting or restored file mtimes.
-- The download/unzip is skipped from the auto-check throttle only; failed
-  auto-checks retry on the next launch. Manifest fetches time out after 15 s.
+- Manifest fetches time out after 15 s; downloads time out after 120 s and
+  retry on the next check.
 - Fixed: unpublishable configuration now fails at build time.
 - `MainActivity.prepareWebBundle()` runs before Capacitor loads the WebView:
   it resets state after an APK update and deletes old bundle directories, and
-  rolls back a staged bundle that failed to call `markHealthy` on its first
-  boot (the next launch reverts and moves it to `failedIds`, which the JS
-  check respects). Boot-critical state transitions use synchronous `commit()`
-  so a process crash cannot lose the attempt counter.
+  rolls back a staged bundle that failed to call `markHealthy` after two boot
+  attempts (moving it to `failedIds`, which the JS check respects).
+  Boot-critical state transitions use synchronous `commit()` so a process
+  crash cannot lose the attempt counter.
 - Bundles keep one previous copy for rollback; older copies are pruned after a
   healthy boot.
 
@@ -146,9 +165,10 @@ places:
 - `scripts/publish-web-bundle.mjs` (`PINNED_PUBLIC_KEY_SPKI_B64`, `OTA_KEY_ID`)
 
 Then ship an APK with the new public key before updating the `OTA_SIGNING_KEY`
-secret and publishing. `pnpm check:ota` (also run in CI) fails if the three
-copies or the bridge version constants drift. Old APKs keep trusting the old
-key until they are updated.
+secret and publishing. `pnpm check:ota` (also run in CI) fails if the key,
+key id, bridge version, endpoints/hosts or signed payload field order drift
+between TS, Java, and the publish script. Old APKs keep trusting the old key
+until they are updated.
 
 ## Limits
 
