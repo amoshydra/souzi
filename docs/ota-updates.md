@@ -82,9 +82,9 @@ when a new APK is installed.
 - Auto-check applies the 12 h throttle and 15 min error/rollback backoff in
   native prefs before any network call, skips metered/Wi-Fi-only mismatches
   through `ConnectivityManager`, and clears the throttle on rollback or reset.
-  `needs-app-update` uses the normal 12 h throttle; rollback or reset clears
-  the throttle. A manifest compatibility check only runs for newer bundles, so
-  a newer APK never reports an older `latest.json` as "needs a newer app".
+  `needs-app-update` uses the normal 12 h throttle. A manifest compatibility
+  check only runs for newer bundles, so a newer APK never reports an older
+  `latest.json` as "needs a newer app".
 - An unusable active bundle discovered at boot is added to `failedIds` before
   falling back, so a deterministically bad bundle is not downloaded every
   launch. Obsolete bundle dirs and stale staging/temp files are pruned at boot
@@ -118,11 +118,11 @@ when a new APK is installed.
   manifest id resumes updates. It also clears the auto-check throttle.
 - The Pages deploy keeps the bundle referenced by `latest.json` plus four
   previous bundles using embedded `buildNumber`/run-number order (with
-  `android/index.json` written for reference); stale, unindexed or
-  unorderable entries do not consume or lose retention slots (unorderable
-  bundles are dropped with a warning). A signing
-  failure in CI warns and deploys the site without an OTA update instead of
-  failing the Pages deployment. Deploy refuses to publish a bundle that is
+  `android/index.json` written for reference). Stale index entries are
+  ignored, unindexed zips are ordered from their embedded metadata, and
+  unorderable zips are dropped with a warning. A signing failure in CI warns
+  and deploys the site without an OTA update instead of failing the Pages
+  deployment. Deploy refuses to publish a bundle that is
   not newer than the already published `latest.json`, and records a
   `.site-build.json` build number on `gh-pages`; workflow concurrency is
   serialized per ref with a multi-run queue (`queue: max`) so an older re-run
