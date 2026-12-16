@@ -55,15 +55,20 @@ function collect(dir) {
 }
 
 function loadPrivateKey() {
-  if (process.env.OTA_SIGNING_KEY) {
-    const raw = process.env.OTA_SIGNING_KEY.trim();
-    const pem = raw.includes("BEGIN PRIVATE KEY")
-      ? raw
-      : Buffer.from(raw, "base64").toString("utf8");
-    return createPrivateKey(pem);
+  try {
+    if (process.env.OTA_SIGNING_KEY) {
+      const raw = process.env.OTA_SIGNING_KEY.trim();
+      if (raw.includes("-----BEGIN")) return createPrivateKey(raw);
+      const decoded = Buffer.from(raw, "base64").toString("utf8");
+      if (decoded.includes("-----BEGIN")) return createPrivateKey(decoded);
+      return createPrivateKey(Buffer.from(raw, "base64"));
+    }
+    const file = process.env.OTA_SIGNING_KEY_FILE;
+    if (file) return createPrivateKey(readFileSync(file));
+  } catch (error) {
+    console.error(`Could not load OTA signing key: ${error.message}`);
+    process.exit(1);
   }
-  const file = process.env.OTA_SIGNING_KEY_FILE;
-  if (file) return createPrivateKey(readFileSync(file));
   return null;
 }
 
@@ -142,8 +147,27 @@ if (keyId !== OTA_KEY_ID) {
   process.exit(1);
 }
 
-const zipped = zipSync(collect(distDir), { level: 6, mtime: Date.UTC(2026, 0, 1) });
+const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_UNZIPPED_BYTES = 60 * 1024 * 1024;
+const files = collect(distDir);
+const unzippedBytes = Object.values(files).reduce(
+  (total, bytes) => total + bytes.byteLength,
+  0,
+);
+if (unzippedBytes > MAX_UNZIPPED_BYTES) {
+  console.error(
+    `Bundle contents are too large: ${unzippedBytes} bytes exceeds ${MAX_UNZIPPED_BYTES}`,
+  );
+  process.exit(1);
+}
+const zipped = zipSync(files, { level: 6, mtime: Date.UTC(2026, 0, 1) });
 const zipBytes = Buffer.from(zipped);
+if (zipBytes.length > MAX_DOWNLOAD_BYTES) {
+  console.error(
+    `Bundle archive is too large: ${zipBytes.length} bytes exceeds ${MAX_DOWNLOAD_BYTES}`,
+  );
+  process.exit(1);
+}
 const sha256 = createHash("sha256").update(zipBytes).digest("hex");
 const url = `${urlBase}/${bundleId}.zip`;
 

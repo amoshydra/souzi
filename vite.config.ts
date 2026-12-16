@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { DB_VERSION } from "./src/lib/db-version";
-import { OTA_BRIDGE_VERSION } from "./src/lib/ota-config";
+import { OTA_BRIDGE_VERSION, OTA_SCHEMA } from "./src/lib/ota-config";
 
 const pkg = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
@@ -52,7 +52,7 @@ export default defineConfig({
         if (base !== "/") return;
         const sha = process.env.WEB_GIT_SHA || gitShortSha();
         const info = {
-          schema: 1,
+          schema: OTA_SCHEMA,
           bundleId: process.env.WEB_BUNDLE_ID || `dev-${sha}`,
           version: pkg.version,
           gitSha: sha,

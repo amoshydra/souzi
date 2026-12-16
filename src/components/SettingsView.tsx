@@ -88,13 +88,13 @@ export function SettingsView({
     setOtaBusy(true);
     setOtaError(false);
     setOtaMessage(t("settings.updatesChecking"));
-    const result: OtaCheckResult = await checkForWebUpdate({ download: true });
+    const result: OtaCheckResult = await checkForWebUpdate();
     setOtaBusy(false);
-    if (result.status === "unsupported") {
+    if (result.status === "unsupported" || result.status === "skipped") {
       setOtaMessage(null);
       return;
     }
-    if ("state" in result) setBundle(result.state);
+    if ("state" in result && result.state) setBundle(result.state);
     switch (result.status) {
       case "up-to-date":
         setOtaMessage(t("settings.updatesUpToDate"));
@@ -107,9 +107,6 @@ export function SettingsView({
         break;
       case "rolled-back":
         setOtaMessage(t("settings.updatesRolledBack"));
-        break;
-      case "available":
-        setOtaMessage(t("settings.updatesAvailable"));
         break;
       case "error":
         setOtaError(true);

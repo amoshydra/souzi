@@ -320,7 +320,6 @@ export const zhHant = {
     updatesAppNeeded: "此更新需要更新應用程式版本。",
     updatesRolledBack: "上次更新發生問題已還原，正在等待修正版本。",
     updatesError: "無法檢查更新。",
-    updatesAvailable: "有可用更新。",
     updatesResetConfirm: "恢復到內建版本並丟棄已下載的更新？",
     updatesAuto: "自動更新介面",
     updatesWifiOnly: "僅在 Wi-Fi 下下載更新",

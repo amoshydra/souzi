@@ -428,30 +428,33 @@ export default function App() {
     if (!ready || !bootOk) return;
     // Consider the bundle healthy only after initialization succeeded and the
     // shell has stayed error-free for a short window. A failed or hanging
-    // init leaves the pending bundle eligible for rollback.
+    // init leaves the pending bundle eligible for rollback. Auto-check runs
+    // only after the healthy mark settled so it cannot see a stale pending
+    // bundle and arm the check throttle.
     let hadError = false;
+    let cancelled = false;
+    let autoTimer: number | undefined;
     const fail = () => {
       hadError = true;
     };
     window.addEventListener("error", fail);
     window.addEventListener("unhandledrejection", fail);
-    const timer = window.setTimeout(() => {
-      if (!hadError) markWebBundleHealthy();
+    const healthTimer = window.setTimeout(() => {
+      if (hadError) return;
+      void markWebBundleHealthy().finally(() => {
+        if (cancelled) return;
+        autoTimer = window.setTimeout(() => {
+          void autoCheckForWebUpdate();
+        }, 2500);
+      });
     }, 2000);
     return () => {
-      window.clearTimeout(timer);
+      cancelled = true;
+      window.clearTimeout(healthTimer);
+      if (autoTimer !== undefined) window.clearTimeout(autoTimer);
       window.removeEventListener("error", fail);
       window.removeEventListener("unhandledrejection", fail);
     };
-  }, [ready, bootOk]);
-
-  useEffect(() => {
-    if (!ready || !bootOk) return;
-    // Check for a newer bundle in the background after first paint.
-    const timer = window.setTimeout(() => {
-      void autoCheckForWebUpdate();
-    }, 2500);
-    return () => window.clearTimeout(timer);
   }, [ready, bootOk]);
 
   useEffect(() => {
