@@ -59,9 +59,14 @@ function loadPrivateKey() {
     if (process.env.OTA_SIGNING_KEY) {
       const raw = process.env.OTA_SIGNING_KEY.trim();
       if (raw.includes("-----BEGIN")) return createPrivateKey(raw);
-      const decoded = Buffer.from(raw, "base64").toString("utf8");
+      const rawBytes = Buffer.from(raw, "base64");
+      const decoded = rawBytes.toString("utf8");
       if (decoded.includes("-----BEGIN")) return createPrivateKey(decoded);
-      return createPrivateKey(Buffer.from(raw, "base64"));
+      try {
+        return createPrivateKey({ key: rawBytes, format: "der", type: "pkcs8" });
+      } catch {
+        return createPrivateKey({ key: rawBytes, format: "der", type: "sec1" });
+      }
     }
     const file = process.env.OTA_SIGNING_KEY_FILE;
     if (file) return createPrivateKey(readFileSync(file));

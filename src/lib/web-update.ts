@@ -102,20 +102,21 @@ export async function getWebBundleState(): Promise<WebBundleState | null> {
  * native accepted the mark (retrying once) so auto-check cannot race ahead of
  * health confirmation.
  */
-export async function markWebBundleHealthy(): Promise<void> {
-  if (!isOtaSupported()) return;
+export async function markWebBundleHealthy(): Promise<boolean> {
+  if (!isOtaSupported()) return true;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const result = await WebBundle.markHealthy();
       if (!result?.pending) {
         notifyOtaState();
-        return;
+        return true;
       }
     } catch {
       // Retry once below.
     }
   }
   console.warn("Web bundle health could not be confirmed");
+  return false;
 }
 
 function errorResult(error: unknown): OtaCheckResult {

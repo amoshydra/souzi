@@ -118,8 +118,10 @@ when a new APK is installed.
   previous bundles using an explicit `android/index.json` publish-order list;
   it no longer relies on filename sorting or restored file mtimes. A signing
   failure in CI warns and deploys the site without an OTA update instead of
-  failing the Pages deployment, and deploy refuses to publish a bundle whose
-  build number is lower than the already published `latest.json`.
+  failing the Pages deployment. Deploy refuses to publish a bundle that is
+  not newer than the already published `latest.json`, and records a
+  `.site-build.json` build number on `gh-pages` so an older workflow re-run
+  cannot overwrite a newer Pages site.
 
 ## Web side
 
@@ -130,9 +132,10 @@ when a new APK is installed.
 - `src/lib/ota-config.ts` holds only `OTA_SCHEMA` and `OTA_BRIDGE_VERSION` for
   the Vite bundle descriptor.
 - `src/App.tsx`: after initialization succeeds it waits for a 2 s error-free
-  window, awaits `markWebBundleHealthy()`, then starts the background
-  auto-check. Core-dictionary install failure is surfaced in the UI but is
-  non-fatal (the data ships in the APK, not the bundle).
+  window (bounded to three windows under recurring errors), awaits
+  `markWebBundleHealthy()`, and only starts the background auto-check when
+  health was confirmed. Core-dictionary install failure is surfaced in the UI
+  but is non-fatal (the data ships in the APK, not the bundle).
 - Settings → App updates: shows app/interface versions, toggles auto-update
   and Wi-Fi-only downloads, lets the user check now, restart to apply a staged
   bundle, or return to the built-in version.

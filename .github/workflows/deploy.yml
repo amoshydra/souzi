@@ -117,6 +117,7 @@ jobs:
 
           # Fetch the existing gh-pages branch if it exists and re-attach
           # previously published dictionary packs only — nothing else.
+          old_site_build="0"
           if git ls-remote --exit-code origin gh-pages >/dev/null 2>&1; then
             git fetch --quiet origin gh-pages
             for dir in ecdict android; do
@@ -124,6 +125,15 @@ jobs:
                 git archive "origin/gh-pages" "$dir" | tar -x -C "$site_dir"
               fi
             done
+            if git cat-file -e "origin/gh-pages:.site-build.json" 2>/dev/null; then
+              old_site_build="$(git show "origin/gh-pages:.site-build.json" | python3 -c 'import json,sys; print(int(json.load(sys.stdin).get("buildNumber", 0)))')"
+            fi
+          fi
+
+          # Never let an older workflow re-run replace a newer Pages site.
+          if [ "$old_site_build" -gt "${GITHUB_RUN_NUMBER:-0}" ]; then
+            echo "::warning::Skipping Pages deploy: this build is older than published site build $old_site_build."
+            exit 0
           fi
 
           # Copy just the freshly built web assets in.
@@ -149,6 +159,8 @@ jobs:
                 ota-out/latest.json 5
             fi
           fi
+
+          printf '{"buildNumber": %s}\n' "${GITHUB_RUN_NUMBER:-0}" > "$site_dir/.site-build.json"
 
           # Build the commit without ever checking out gh-pages in this
           # working tree (avoids conflicts with the main source tree).

@@ -460,8 +460,8 @@ export default function App() {
           armHealthCheck();
           return;
         }
-        void markWebBundleHealthy().finally(() => {
-          if (cancelled) return;
+        void markWebBundleHealthy().then((healthy) => {
+          if (cancelled || !healthy) return;
           autoTimer = window.setTimeout(() => {
             void autoCheckForWebUpdate();
           }, 2500);

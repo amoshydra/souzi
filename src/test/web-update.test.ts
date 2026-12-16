@@ -81,7 +81,7 @@ describe("web update wrapper", () => {
     plugin.markHealthy
       .mockResolvedValueOnce({ pending: true })
       .mockResolvedValueOnce({ pending: false });
-    await markWebBundleHealthy();
+    await expect(markWebBundleHealthy()).resolves.toBe(true);
     expect(plugin.markHealthy).toHaveBeenCalledTimes(2);
   });
 
@@ -89,8 +89,13 @@ describe("web update wrapper", () => {
     plugin.markHealthy
       .mockRejectedValueOnce(new Error("bridge"))
       .mockResolvedValueOnce({ pending: false });
-    await markWebBundleHealthy();
+    await expect(markWebBundleHealthy()).resolves.toBe(true);
     expect(plugin.markHealthy).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports false when health remains unconfirmed", async () => {
+    plugin.markHealthy.mockResolvedValue({ pending: true });
+    await expect(markWebBundleHealthy()).resolves.toBe(false);
   });
 
   it("skips auto checks when disabled or offline", async () => {

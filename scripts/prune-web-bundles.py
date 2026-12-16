@@ -77,7 +77,12 @@ def main():
             # Cannot establish publish order safely: keep every existing zip.
             keep_limit = max(keep, len(entries) + 1)
 
-    entries = [e for e in entries if e["bundleId"] != current["bundleId"]]
+    entries = [
+        e
+        for e in entries
+        if e["bundleId"] != current["bundleId"]
+        and os.path.isfile(os.path.join(bundles_dir, e["bundleId"] + ".zip"))
+    ]
     entries.append(current)
     entries = entries[-keep_limit:]
 

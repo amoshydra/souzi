@@ -782,20 +782,31 @@ final class WebUpdater {
         return (String) value;
     }
 
+    private static String requireLine(JSONObject m, String field) throws OtaException {
+        String value = requireString(m, field);
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c < 0x20 || c == 0x7f) {
+                throw new OtaException("INVALID_MANIFEST", "Invalid " + field);
+            }
+        }
+        return value;
+    }
+
     private void validateManifest(JSONObject m) throws OtaException {
         requireInt(m, "schema", 1, 1, "INCOMPATIBLE");
         String bundleId = requireString(m, "bundleId");
         if (!bundleId.matches(BUNDLE_ID_PATTERN)) {
             throw new OtaException("INVALID_MANIFEST", "Invalid bundle id");
         }
-        requireString(m, "version");
-        requireString(m, "gitSha");
-        requireString(m, "builtAt");
+        requireLine(m, "version");
+        requireLine(m, "gitSha");
+        requireLine(m, "builtAt");
         requireInt(m, "buildNumber", 1, Integer.MAX_VALUE, "INVALID_MANIFEST");
         requireInt(m, "minBridge", 0, Integer.MAX_VALUE, "INVALID_MANIFEST");
         requireInt(m, "minNativeVersionCode", 0, Integer.MAX_VALUE, "INVALID_MANIFEST");
         requireInt(m, "dbVersion", 0, Integer.MAX_VALUE, "INVALID_MANIFEST");
-        String url = requireString(m, "url");
+        String url = requireLine(m, "url");
         int bytes = requireInt(m, "bytes", 1, Integer.MAX_VALUE, "INVALID_MANIFEST");
         if (bytes > MAX_DOWNLOAD_BYTES) {
             throw new OtaException("INVALID_MANIFEST", "Bundle is too large");
