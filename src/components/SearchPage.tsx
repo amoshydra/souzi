@@ -21,6 +21,7 @@ import {
   listEnglishHistory,
   listHistory,
   listRecentLookups,
+  removeAiHistory,
   removeRecentLookup,
   removeEnglishHistory,
   removeHistory,
@@ -498,10 +499,34 @@ export function SearchPage({
 
   const handleRemoveRecent = async (row: RecentRow) => {
     try {
-      await removeRecentLookup(row.term);
-      if (row.direction === "zh") await removeHistory(row.term);
-      else await removeEnglishHistory(row.term);
-      setRecent((current) => current.filter((item) => item.term !== row.term));
+      // A recent row is merged from lookups, language history and AI history.
+      // The stored keys can differ from the displayed term (for example an
+      // inflected lookup like "ran" backed by the history entry "run"), so
+      // clear every candidate key across all three stores.
+      const keys = new Set<string>([row.term]);
+      const headword = row.headword.trim();
+      if (headword) keys.add(headword);
+      if (row.direction === "en") {
+        for (const key of [...keys]) keys.add(key.trim().toLowerCase());
+      }
+      const allKeys = [...keys];
+      await Promise.all([
+        ...allKeys.map((term) => removeRecentLookup(term)),
+        ...allKeys.map((term) => removeAiHistory(term)),
+        ...allKeys.map((term) =>
+          row.direction === "zh"
+            ? removeHistory(term)
+            : removeEnglishHistory(term),
+        ),
+      ]);
+      const removed = (value: string) =>
+        keys.has(value) ||
+        (row.direction === "en" && keys.has(value.trim().toLowerCase()));
+      setRecent((current) =>
+        current.filter(
+          (item) => !removed(item.term) && !removed(item.headword),
+        ),
+      );
       onToast(t("search.removedRecent"));
     } catch {
       onToast(t("search.removeRecentError"), "error");

@@ -822,6 +822,11 @@ export async function listAiHistory(): Promise<AiRecentTerm[]> {
   return items.sort((a, b) => b.viewedAt - a.viewedAt).slice(0, 20);
 }
 
+export async function removeAiHistory(term: string): Promise<void> {
+  const db = await getDB();
+  await db.delete("aiHistory", term);
+}
+
 export type RecentLookup = {
   term: string;
   direction: "en" | "zh";
