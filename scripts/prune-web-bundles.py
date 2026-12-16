@@ -11,10 +11,11 @@ def bundle_order(bundle_id, path):
     try:
         with zipfile.ZipFile(path) as archive:
             info = json.loads(archive.read("web-bundle.json").decode("utf-8"))
+        if isinstance(info, dict):
             number = info.get("buildNumber")
-            if isinstance(number, int) and number > 0:
+            if isinstance(number, int) and not isinstance(number, bool) and number > 0:
                 return number
-    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+    except Exception:
         pass
     match = re.match(r"^web-(\d+)-", bundle_id)
     if match:
@@ -42,8 +43,7 @@ def main():
     # web-<run>-... ids), never by mtime or lexical id. Index entries that no
     # longer have a zip are ignored; unindexed zips are still considered.
     existing = []
-    unknown_order = False
-    keep_limit = keep
+    unknown = []
     for name in os.listdir(bundles_dir):
         if not name.endswith(".zip"):
             continue
@@ -52,18 +52,21 @@ def main():
             continue
         order = bundle_order(bundle_id, os.path.join(bundles_dir, name))
         if order is None:
-            unknown_order = True
-        existing.append((order if order is not None else -1, bundle_id))
+            unknown.append(bundle_id)
+            continue
+        existing.append((order, bundle_id))
+    if unknown:
+        print(
+            "warning: dropping bundles with no publish order: " + ", ".join(sorted(unknown)),
+            file=sys.stderr,
+        )
     existing.sort()
     entries = [
         {"bundleId": bundle_id, "builtAt": ""}
         for _, bundle_id in existing
     ]
     entries.append(current)
-    if unknown_order:
-        # Cannot establish publish order safely: keep every existing zip.
-        keep_limit = max(keep, len(entries))
-    entries = entries[-keep_limit:]
+    entries = entries[-keep:]
 
     keep_ids = {e["bundleId"] for e in entries}
     for name in os.listdir(bundles_dir):

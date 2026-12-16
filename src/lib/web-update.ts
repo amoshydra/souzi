@@ -46,7 +46,13 @@ export function subscribeOtaState(listener: () => void): () => void {
 }
 
 function notifyOtaState(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch (error) {
+      console.warn("OTA state listener failed:", error);
+    }
+  }
 }
 
 export function loadOtaAuto(): boolean {
@@ -149,10 +155,15 @@ function shareCheck(
   } catch (error) {
     raw = Promise.resolve(errorResult(error));
   }
-  const task = raw.catch(errorResult).then((result) => {
-    notifyOtaState();
-    return result;
-  });
+  const task = raw
+    .catch(errorResult)
+    .then((result) => {
+      if (!result || typeof result !== "object") {
+        return errorResult(new Error("Invalid update result"));
+      }
+      notifyOtaState();
+      return result;
+    });
   const entry = { manual, promise: task };
   entry.promise = task.finally(() => {
     if (inFlight === entry) inFlight = null;
