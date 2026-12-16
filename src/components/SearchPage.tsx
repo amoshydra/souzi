@@ -21,10 +21,7 @@ import {
   listEnglishHistory,
   listHistory,
   listRecentLookups,
-  removeAiHistory,
-  removeRecentLookup,
-  removeEnglishHistory,
-  removeHistory,
+  removeRecentEntry,
 } from "../lib/db";
 import {
   hydrateAiProvider,
@@ -499,29 +496,14 @@ export function SearchPage({
 
   const handleRemoveRecent = async (row: RecentRow) => {
     try {
-      // A recent row is merged from lookups, language history and AI history.
-      // The stored keys can differ from the displayed term (for example an
-      // inflected lookup like "ran" backed by the history entry "run"), so
-      // clear every candidate key across all three stores.
-      const keys = new Set<string>([row.term]);
-      const headword = row.headword.trim();
-      if (headword) keys.add(headword);
-      if (row.direction === "en") {
-        for (const key of [...keys]) keys.add(key.trim().toLowerCase());
-      }
-      const allKeys = [...keys];
-      await Promise.all([
-        ...allKeys.map((term) => removeRecentLookup(term)),
-        ...allKeys.map((term) => removeAiHistory(term)),
-        ...allKeys.map((term) =>
-          row.direction === "zh"
-            ? removeHistory(term)
-            : removeEnglishHistory(term),
-        ),
-      ]);
-      const removed = (value: string) =>
-        keys.has(value) ||
-        (row.direction === "en" && keys.has(value.trim().toLowerCase()));
+      await removeRecentEntry(row);
+      const removed = (value: string) => {
+        const normalized = value.trim().toLowerCase();
+        return (
+          normalized === row.term.trim().toLowerCase() ||
+          normalized === row.headword.trim().toLowerCase()
+        );
+      };
       setRecent((current) =>
         current.filter(
           (item) => !removed(item.term) && !removed(item.headword),

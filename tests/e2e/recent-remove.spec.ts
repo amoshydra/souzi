@@ -58,10 +58,11 @@ test("removed recent word stays removed after switching tabs", async ({
 
   await page.reload();
   await page.locator("#dictionary-search").waitFor({ timeout: 30_000 });
-  const row = page.locator(".history-item", { hasText: "run" }).first();
-  await expect(row).toBeVisible();
-  await row.locator(".history-remove").click();
-  await expect(page.locator(".history-item", { hasText: "run" })).toHaveCount(0);
+  const rows = page.locator(".history-item", { hasText: "run" });
+  await expect(rows).toHaveCount(2);
+  // Click the history-backed row; the lookup row uses a different term key.
+  await rows.last().locator(".history-remove").click();
+  await expect(rows).toHaveCount(0);
 
   await page
     .getByRole("navigation", { name: "Mobile" })

@@ -393,16 +393,6 @@ export async function listHistory(): Promise<HistoryWord[]> {
   return history.sort((a, b) => b.viewedAt - a.viewedAt).slice(0, 20);
 }
 
-export async function removeHistory(simp: string): Promise<void> {
-  const db = await getDB();
-  await db.delete("history", simp);
-}
-
-export async function removeEnglishHistory(key: string): Promise<void> {
-  const db = await getDB();
-  await db.delete("englishHistory", key);
-}
-
 export async function clearHistory(): Promise<void> {
   const db = await getDB();
   await Promise.all([db.clear("history"), db.clear("englishHistory")]);
@@ -822,11 +812,6 @@ export async function listAiHistory(): Promise<AiRecentTerm[]> {
   return items.sort((a, b) => b.viewedAt - a.viewedAt).slice(0, 20);
 }
 
-export async function removeAiHistory(term: string): Promise<void> {
-  const db = await getDB();
-  await db.delete("aiHistory", term);
-}
-
 export type RecentLookup = {
   term: string;
   direction: "en" | "zh";
@@ -855,12 +840,79 @@ export async function listRecentLookups(): Promise<RecentLookup[]> {
   return items.sort((a, b) => b.viewedAt - a.viewedAt);
 }
 
-export async function removeRecentLookup(term: string): Promise<void> {
-  const db = await getDB();
-  await db.delete("recentLookups", term);
-}
-
 export async function clearRecentLookups(): Promise<void> {
   const db = await getDB();
   await db.clear("recentLookups");
+}
+
+/**
+ * Remove a recent row from every store that can recreate it. The same entry
+ * may be keyed by a different lookup term (for example an inflected query),
+ * its headword, or its local entry id, so match all of those.
+ */
+export async function removeRecentEntry(entry: {
+  term: string;
+  headword: string;
+  direction: "en" | "zh";
+  localId?: number;
+}): Promise<void> {
+  const db = await getDB();
+  const wanted = new Set<string>();
+  const add = (value: string | undefined) => {
+    if (!value) return;
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    wanted.add(trimmed);
+    wanted.add(trimmed.toLowerCase());
+  };
+  add(entry.term);
+  add(entry.headword);
+  const matches = (value: string | undefined) => {
+    if (!value) return false;
+    const trimmed = value.trim();
+    return wanted.has(trimmed) || wanted.has(trimmed.toLowerCase());
+  };
+  const tx = db.transaction(
+    ["recentLookups", "aiHistory", "history", "englishHistory"],
+    "readwrite",
+  );
+  const lookups = await tx.objectStore("recentLookups").getAll();
+  for (const item of lookups) {
+    if (
+      matches(item.term) ||
+      (entry.direction === "en" &&
+        entry.localId !== undefined &&
+        item.localId === entry.localId) ||
+      (item.direction === entry.direction && matches(item.headword))
+    ) {
+      await tx.objectStore("recentLookups").delete(item.term);
+    }
+  }
+  const ai = await tx.objectStore("aiHistory").getAll();
+  for (const item of ai) {
+    if (
+      matches(item.term) ||
+      (item.direction === entry.direction && matches(item.headword))
+    ) {
+      await tx.objectStore("aiHistory").delete(item.term);
+    }
+  }
+  if (entry.direction === "zh") {
+    const zh = await tx.objectStore("history").getAll();
+    for (const item of zh) {
+      if (matches(item.simp)) await tx.objectStore("history").delete(item.simp);
+    }
+  } else {
+    const en = await tx.objectStore("englishHistory").getAll();
+    for (const item of en) {
+      if (
+        matches(item.key) ||
+        matches(item.word) ||
+        (entry.localId !== undefined && item.id === entry.localId)
+      ) {
+        await tx.objectStore("englishHistory").delete(item.key);
+      }
+    }
+  }
+  await tx.done;
 }
