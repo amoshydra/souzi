@@ -196,12 +196,22 @@ type Attempt = { name: string; extra: Record<string, unknown> };
 
 const ATTEMPTS: Attempt[] = [
   {
-    name: "json+reasoning",
-    extra: { response_format: { type: "json_object" }, reasoning_effort: "off" },
+    name: "json+low-reasoning",
+    extra: { response_format: { type: "json_object" }, reasoning_effort: "low" },
   },
   { name: "json", extra: { response_format: { type: "json_object" } } },
   { name: "plain", extra: {} },
 ];
+
+const MAX_OUTPUT_TOKENS = 4096;
+
+function isRetryableStatus(status: number): boolean {
+  return status === 400 || status === 422 || status === 429 || status >= 500;
+}
+
+function retryDelay(attemptIndex: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 500 * (attemptIndex + 1)));
+}
 
 let cachedConfig: AiProviderConfig | null | undefined;
 let hydrating: Promise<void> | null = null;
@@ -409,7 +419,7 @@ async function requestJson(
 ): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
   const config = await withKey(initialConfig);
   let lastError: unknown = null;
-  for (const attempt of ATTEMPTS) {
+  for (const [index, attempt] of ATTEMPTS.entries()) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     const started = Date.now();
@@ -435,17 +445,24 @@ async function requestJson(
       if (!response.ok) {
         const detail = (await response.text()).slice(0, 200);
         lastError = new Error(`${response.status} ${detail}`);
-        if (response.status === 400 || response.status === 422) continue;
+        if (isRetryableStatus(response.status)) {
+          if (response.status === 429) await retryDelay(index);
+          continue;
+        }
         throw lastError;
       }
       const payload = (await response.json()) as {
         choices?: { message?: { content?: string } }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
-      const value = extractJson(payload.choices?.[0]?.message?.content ?? "") as Record<
-        string,
-        unknown
-      >;
+      const content = payload.choices?.[0]?.message?.content ?? "";
+      let value: Record<string, unknown>;
+      try {
+        value = extractJson(content) as Record<string, unknown>;
+      } catch (error) {
+        lastError = error;
+        continue;
+      }
       return {
         value,
         meta: {
@@ -459,7 +476,7 @@ async function requestJson(
     } catch (error) {
       lastError = error;
       const message = error instanceof Error ? error.message : String(error);
-      if (message.startsWith("400") || message.startsWith("422")) continue;
+      if (isRetryableStatus(Number.parseInt(message, 10))) continue;
       throw error;
     } finally {
       clearTimeout(timer);
@@ -529,6 +546,7 @@ async function requestJsonStreamNative(
   initialConfig: AiProviderConfig,
   system: string,
   prompt: string,
+  maxTokens: number,
   onText?: (text: string) => void,
 ): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
   const config = await withKey(initialConfig);
@@ -542,10 +560,9 @@ async function requestJsonStreamNative(
       { role: "user", content: prompt },
     ],
     temperature: 0.4,
-    max_tokens: 600,
+    max_tokens: maxTokens,
     stream: true,
     response_format: { type: "json_object" },
-    reasoning_effort: "off",
   });
   let accumulated = "";
   const handles: PluginListenerHandle[] = [];
@@ -595,7 +612,7 @@ async function requestJsonStream(
 ): Promise<{ value: Record<string, unknown>; meta: Omit<AiMeta, "phase"> }> {
   const config = await withKey(initialConfig);
   if (Capacitor.isNativePlatform()) {
-    const native = await requestJsonStreamNative(config, system, prompt, onText);
+    const native = await requestJsonStreamNative(config, system, prompt, maxTokens, onText);
     return native;
   }
   const controller = new AbortController();
@@ -616,7 +633,6 @@ async function requestJsonStream(
         max_tokens: maxTokens,
         stream: true,
         response_format: { type: "json_object" },
-        reasoning_effort: "off",
       }),
     });
     if (!response.ok) {
@@ -728,7 +744,7 @@ export async function requestAiCoreStream(
       system,
       `Term: ${term}`,
       timeout,
-      600,
+      MAX_OUTPUT_TOKENS,
       (text) => {
         const senses = partialSenses(text);
         if (senses.length) onSenses(senses);
@@ -751,7 +767,7 @@ export async function requestAiCore(
     direction === "zh" ? ZH_CORE_PROMPT : CORE_PROMPT,
     term,
     timeout,
-    600,
+    MAX_OUTPUT_TOKENS,
   );
   return { entry: buildCoreEntry(value, term), meta: { ...meta, phase: "core" } };
 }
@@ -767,7 +783,7 @@ export async function requestAiExtras(
     direction === "zh" ? ZH_EXTRAS_PROMPT : EXTRAS_PROMPT,
     term,
     timeout,
-    600,
+    MAX_OUTPUT_TOKENS,
   );
   return {
     entry: {
@@ -801,7 +817,7 @@ export async function requestMoreExamples(
     direction === "zh" ? MORE_PROMPT_ZH : MORE_PROMPT_EN,
     prompt,
     timeout,
-    700,
+    MAX_OUTPUT_TOKENS,
   );
   const examples = ((value.examples as AiExample[]) ?? []).filter(
     (example) => example?.en && example?.zh,
