@@ -13,7 +13,7 @@ export async function openEnglishEntry(page: Page, word = "run"): Promise<void> 
   const search = page.getByRole("searchbox", { name: "Search the dictionary" });
   await search.fill(word);
   const result = page
-    .getByRole("button", { name: new RegExp(`^${word}\\b`) })
+    .getByRole("button", { name: `Open the entry for ${word}` })
     .first();
   await expect(result).toBeVisible();
   await result.click();

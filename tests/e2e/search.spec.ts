@@ -7,7 +7,7 @@ test("a Chinese query surfaces English words by meaning", async ({ page }) => {
   const search = page.getByRole("searchbox", { name: "Search the dictionary" });
   await search.fill("银行");
 
-  const result = page.getByRole("button", { name: /^bank\b/ }).first();
+  const result = page.getByRole("button", { name: "Open the entry for bank" }).first();
   await expect(result).toBeVisible();
   await result.click();
   await expect(
