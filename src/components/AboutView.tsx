@@ -3,7 +3,6 @@ import { ArrowLeft, BookOpen, ShieldCheck, Sparkles } from "lucide-react";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Logo } from "./Logo";
 
-// lucide-react 1.x removed brand icons, so the GitHub mark is inlined here.
 function GithubMark({ size = 18 }: { size?: number }) {
   return (
     <svg
@@ -22,9 +21,11 @@ function GithubMark({ size = 18 }: { size?: number }) {
 export function AboutView({
   onBack,
   onOpenSettings,
+  onOpenInstall,
 }: {
   onBack: () => void;
   onOpenSettings: () => void;
+  onOpenInstall?: () => void;
 }) {
   const { t } = useTranslation();
   useDocumentTitle(t("about.pageTitle"));
@@ -94,17 +95,6 @@ export function AboutView({
                 ({t("about.mitLicense")})
               </li>
               <li>
-                {t("about.chineseDictionary")}:{" "}
-                <a
-                  href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  CC-CEDICT
-                </a>{" "}
-                (CC BY-SA 4.0)
-              </li>
-              <li>
                 {t("about.wordLevels")}:{" "}
                 <a
                   href="https://github.com/ivankra/hsk30"
@@ -114,39 +104,6 @@ export function AboutView({
                   HSK 3.0
                 </a>{" "}
                 ({t("about.mitLicense")})
-              </li>
-              <li>
-                {t("about.wordFrequency")}:{" "}
-                <a
-                  href="https://github.com/fxsjy/jieba"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  jieba
-                </a>{" "}
-                ({t("about.mitLicense")})
-              </li>
-              <li>
-                {t("about.exampleSentences")}:{" "}
-                <a
-                  href="https://tatoeba.org"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Tatoeba
-                </a>{" "}
-                (CC BY 2.0 FR)
-              </li>
-              <li>
-                {t("about.relatedWords")}:{" "}
-                <a
-                  href="https://wordnet.princeton.edu"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Princeton WordNet 3.1
-                </a>{" "}
-                (WordNet License)
               </li>
               <li>
                 {t("about.appCode")}:{" "}
@@ -180,6 +137,15 @@ export function AboutView({
               <GithubMark size={18} />
               {t("about.viewGithub")}
             </a>
+            {onOpenInstall && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={onOpenInstall}
+              >
+                {t("about.getAndroid")}
+              </button>
+            )}
             <button
               type="button"
               className="button button-secondary"

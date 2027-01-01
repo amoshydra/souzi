@@ -87,17 +87,3 @@ export function resetUsage(): void {
   window.dispatchEvent(new CustomEvent("souzi-ai-usage"));
 }
 
-// Rough list prices per 1M tokens, only used for an order-of-magnitude estimate.
-const PRICES: { match: RegExp; input: number; output: number }[] = [
-  { match: /deepseek/i, input: 0.27, output: 1.1 },
-  { match: /gpt-4o-mini|gpt-4\.1-mini|gpt-5.*mini|gpt-6.*mini/i, input: 0.15, output: 0.6 },
-  { match: /gemini.*flash/i, input: 0.3, output: 2.5 },
-  { match: /claude.*haiku/i, input: 0.8, output: 4 },
-  { match: /qwen|glm|kimi|minimax|mimo/i, input: 0.2, output: 0.8 },
-];
-
-export function estimateCost(model: string, inputTokens: number, outputTokens: number): number | null {
-  const price = PRICES.find((entry) => entry.match.test(model));
-  if (!price) return null;
-  return (inputTokens / 1e6) * price.input + (outputTokens / 1e6) * price.output;
-}

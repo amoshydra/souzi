@@ -4,7 +4,7 @@ Status: research + design handover. P0 is implemented (2026-12-12) in
 `src/lib/english-senses.ts`, `src/components/EnglishSensePanel.tsx`, and the
 English entry/result views; P1 and P2 below remain. The measurements were
 produced from the repo's bundled data and the published optional packs on
-2026-12-12. Throwaway analysis scripts live in `/tmp/opencode/senses/` and are
+2026-12-12. Throwaway analysis scripts live in `/tmp/souzi-analysis/senses/` and are
 not part of the repo.
 
 Scope: English→Chinese entries (`EnglishEntryView`). Chinese entries
@@ -68,16 +68,16 @@ slash-separated CC-CEDICT definitions.
 Reproduction scripts (throwaway):
 
 ```
-/tmp/opencode/senses/analyze_core.py       # first-pass core metrics + samples
-/tmp/opencode/senses/metrics2.py           # refined POS/gloss/domain metrics
-/tmp/opencode/senses/raw_vs_core.py        # core truncation vs raw ECDICT
-/tmp/opencode/senses/wordnet_map.py        # definition → WordNet 3.1 mapping
-/tmp/opencode/senses/tatoeba_stats.py      # rebuild example pack, coverage
-/tmp/opencode/senses/example_quality.py    # target integrity + POS heuristic
-/tmp/opencode/senses/edge_cases.py         # tags, continuations, script mix
-/tmp/opencode/senses/tiers.py              # frequency tiers / pain words
-/tmp/opencode/senses/shot3.mjs             # current 390px entry screenshot
-/tmp/opencode/senses/mock.html             # proposed 390/320 layout mock
+/tmp/souzi-analysis/senses/analyze_core.py       # first-pass core metrics + samples
+/tmp/souzi-analysis/senses/metrics2.py           # refined POS/gloss/domain metrics
+/tmp/souzi-analysis/senses/raw_vs_core.py        # core truncation vs raw ECDICT
+/tmp/souzi-analysis/senses/wordnet_map.py        # definition → WordNet 3.1 mapping
+/tmp/souzi-analysis/senses/tatoeba_stats.py      # rebuild example pack, coverage
+/tmp/souzi-analysis/senses/example_quality.py    # target integrity + POS heuristic
+/tmp/souzi-analysis/senses/edge_cases.py         # tags, continuations, script mix
+/tmp/souzi-analysis/senses/tiers.py              # frequency tiers / pain words
+/tmp/souzi-analysis/senses/shot3.mjs             # current 390px entry screenshot
+/tmp/souzi-analysis/senses/mock.html             # proposed 390/320 layout mock
 ```
 
 Confidence:
@@ -779,7 +779,7 @@ Notes:
 ### 5.8 Mock validation
 
 A throwaway HTML mock of the `run` layout is at
-`/tmp/opencode/senses/mock.html` (not committed). Playwright at 390×844 and
+`/tmp/souzi-analysis/senses/mock.html` (not committed). Playwright at 390×844 and
 320×844:
 
 - 390 px: scrollWidth 390, no horizontal overflow.

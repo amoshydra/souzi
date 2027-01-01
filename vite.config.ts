@@ -84,7 +84,7 @@ export default defineConfig({
         name: "Souzi — Chinese Dictionary",
         short_name: "Souzi",
         description:
-          "A free, offline-first English–Chinese dictionary for web and Android. No account, no tracking, and no server.",
+          "An AI-assisted English–Chinese dictionary for web and Android. Connect your own model. No account, no tracking, and no Souzi server.",
         id: base,
         lang: "en",
         dir: "ltr",

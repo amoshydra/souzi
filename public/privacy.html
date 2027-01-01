@@ -12,16 +12,16 @@
 </head>
 <body>
   <h1>Privacy Policy for Souzi (搜字)</h1>
-  <p>Souzi is an offline-first dictionary. It has no accounts, no analytics, and no Souzi server, and it does not collect or share personal data.</p>
+  <p>Souzi is an AI-assisted English–Chinese dictionary. It has no accounts, no analytics, and no Souzi server, and it does not collect or share personal data.</p>
   <h2>Data stored on your device</h2>
-  <p>Search history, favorites, and installed dictionaries are stored locally in your browser (IndexedDB) or in the app's private storage on Android. They never leave your device.</p>
+  <p>Recent lookups, saved entries, cached generated entries, and word suggestions are stored locally in your browser (IndexedDB/localStorage) or in the app's private storage on Android. They stay on your device unless you export or share them. On Android, cloud backup is disabled for Souzi.</p>
   <h2>Network use</h2>
-  <p>Souzi makes network requests to download optional dictionary packs (the full English dictionary or the Chinese dictionary) from their official sources. These downloads go directly from the source to your device.</p>
-  <p>If you connect a <strong>dictionary service</strong> in Settings, the word you look up is sent to the service you configured (for example, a hosted service or a local server). Only that word and the entry request are sent; your history, saved words, and installed dictionaries are not. Disconnecting the service stops these requests.</p>
+  <p>Word suggestions are bundled with the app and do not use the network. To generate an entry, Souzi sends the word you look up and the entry request to the AI service you configure in Settings (for example, a hosted provider or a local server). Only that lookup request is sent; your history and saved words are not. An API key is stored on your device (in the Android keystore-backed secure storage when available, or browser storage on the web).</p>
+  <p>Souzi also checks for and downloads optional interface updates (web assets) from the Souzi GitHub Pages site. These requests contain no lookup history.</p>
   <h2>Third parties</h2>
-  <p>Souzi does not use analytics, advertising, or tracking SDKs. It does not share data with third parties. When a dictionary service is connected, the service you chose processes the word you looked up under its own terms.</p>
+  <p>Souzi does not use analytics, advertising, or tracking SDKs. It does not share data with third parties. The AI service you configure processes the words you look up under its own terms. Use Settings to clear the API key and stop requests to that service.</p>
   <h2>Contact</h2>
   <p>Questions: open an issue at <a href="https://github.com/amoshydra/souzi">github.com/amoshydra/souzi</a>.</p>
-  <p><em>Last updated: 2026-12-13</em></p>
+  <p><em>Last updated: 2027-01-01</em></p>
 </body>
 </html>

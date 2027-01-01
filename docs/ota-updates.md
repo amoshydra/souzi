@@ -74,7 +74,7 @@ when a new APK is installed.
   outside the state lock; only the target swap and state updates are
   serialized. `reset()` cancels the current op, disconnects its request and
   clears state; the cancelled worker checks its token through manifest fetch,
-  download, unzip and core-dictionary copy and deletes its own staging files.
+  download and unzip and deletes its own staging files.
   A new operation is rejected as busy until the cancelled worker exits.
 - Redirects are followed manually with host/port/path validation at each hop
   (max 5 for bundles, 3 for manifests). Results are marshalled back to the UI
@@ -90,13 +90,6 @@ when a new APK is installed.
   launch. Obsolete bundle dirs and stale staging/temp files are pruned at boot
   on a background thread; a stage worker waits for boot pruning before touching
   bundle directories.
-- If the core dictionary exists in the active bundle it is hard-linked into
-  the new stage (shared inode) and only copied from APK assets when there is no
-  usable active bundle. The zip excludes only the core dictionary file
-  (`data/ecdict-core.json.gz` or `.json`); Android asset packaging decompresses
-  `.gz` and strips the suffix, so release APKs ship
-  `assets/public/data/ecdict-core.json`. Other `data/` files ship over the air;
-  changes to the core dictionary itself still need an APK release.
 - `dbVersion` must equal the APK baseline's `DB_VERSION`. OTA bundles cannot
   raise the IndexedDB schema, so rolling back or resetting can never hit
   `VersionError`. Schema changes ship with a new APK.
@@ -140,8 +133,7 @@ when a new APK is installed.
 - `src/App.tsx`: after initialization succeeds it waits for a 2 s error-free
   window (bounded to three windows under recurring errors), awaits
   `markWebBundleHealthy()`, and only starts the background auto-check when
-  health was confirmed. Core-dictionary install failure is surfaced in the UI
-  but is non-fatal (the data ships in the APK, not the bundle).
+  health was confirmed.
 - Settings → App updates: shows app/interface versions, toggles auto-update
   and Wi-Fi-only downloads, lets the user check now, restart to apply a staged
   bundle, or return to the built-in version.

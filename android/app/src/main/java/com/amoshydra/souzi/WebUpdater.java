@@ -22,7 +22,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.PublicKey;
@@ -1024,16 +1023,6 @@ final class WebUpdater {
                 }
                 throw new OtaException("INVALID_BUNDLE", "Could not extract bundle: " + ex.getMessage());
             }
-            try {
-                ensureCoreData(op, staging);
-            } catch (OtaException ex) {
-                throw ex;
-            } catch (IOException ex) {
-                if (op.cancelled.get()) {
-                    throw new OtaException("CANCELLED", "Update was cancelled");
-                }
-                throw new OtaException("INSTALL_FAILED", "Could not install core dictionary: " + ex.getMessage());
-            }
             checkCancelled(op);
             if (!new File(staging, "index.html").isFile()) {
                 throw new OtaException("INVALID_BUNDLE", "Bundle has no index.html");
@@ -1119,105 +1108,6 @@ final class WebUpdater {
             if (signed.optInt(field, -1) != staged.optInt(field, -2)) return false;
         }
         return true;
-    }
-
-    private void ensureCoreData(Op op, File staging) throws IOException, OtaException {
-        checkCancelled(op);
-        File dataDir = new File(staging, "data");
-        if (!dataDir.exists() && !dataDir.mkdirs()) {
-            throw new IOException("Could not create " + dataDir);
-        }
-        File destJson = new File(dataDir, "ecdict-core.json");
-        File destGz = new File(dataDir, "ecdict-core.json.gz");
-        if (
-            (destJson.isFile() && destJson.length() > 0) ||
-            (destGz.isFile() && destGz.length() > 0)
-        ) {
-            return;
-        }
-
-        String activeId = prefs().getString("activeId", "");
-        String activePath = prefs().getString("activePath", "");
-        File activeDir = pathFile(activePath);
-        if (!activeId.isEmpty() && isUsableBundle(activeDir, activeId)) {
-            File activeData = new File(activeDir, "data");
-            File activeJson = new File(activeData, "ecdict-core.json");
-            if (activeJson.isFile() && activeJson.length() > 0) {
-                if (linkOrCopy(op, activeJson, destJson)) return;
-            }
-            File activeGz = new File(activeData, "ecdict-core.json.gz");
-            if (activeGz.isFile() && activeGz.length() > 0) {
-                if (linkOrCopy(op, activeGz, destGz)) return;
-            }
-        }
-
-        checkCancelled(op);
-        // Android asset packaging decompresses .gz and strips the suffix, so
-        // release APKs ship public/data/ecdict-core.json. Newer/older toolchains
-        // may still expose the .gz variant.
-        try {
-            copyAssetToFile(op, "public/data/ecdict-core.json", destJson);
-            return;
-        } catch (IOException ignoredJson) {
-            checkCancelled(op);
-        }
-        try {
-            copyAssetToFile(op, "public/data/ecdict-core.json.gz", destGz);
-            return;
-        } catch (IOException ignoredGz) {
-            checkCancelled(op);
-            throw new IOException("Core dictionary asset is missing");
-        }
-    }
-
-    private void copyAssetToFile(Op op, String assetPath, File target) throws IOException, OtaException {
-        InputStream raw = context.getAssets().open(assetPath);
-        writeSynced(op, raw, target);
-    }
-
-    private static void writeSynced(Op op, InputStream raw, File target) throws IOException, OtaException {
-        try (InputStream in = new BufferedInputStream(raw)) {
-            FileOutputStream fos = new FileOutputStream(target);
-            boolean ok = false;
-            try (BufferedOutputStream out = new BufferedOutputStream(fos)) {
-                copyStream(op, in, out);
-                out.flush();
-                fos.getFD().sync();
-                ok = true;
-            } finally {
-                if (!ok) target.delete();
-            }
-        }
-    }
-
-    /**
-     * Share the core dictionary by hard link so each bundle does not carry a
-     * second uncompressed copy. Falls back to a durable copy if linking fails.
-     */
-    private boolean linkOrCopy(Op op, File source, File target) throws OtaException {
-        checkCancelled(op);
-        try {
-            Files.createLink(target.toPath(), source.toPath());
-            return true;
-        } catch (Exception ignored) {
-            // Fall through to a regular copy.
-        }
-        try (InputStream raw = new FileInputStream(source)) {
-            writeSynced(op, raw, target);
-            return true;
-        } catch (IOException ex) {
-            if (op.cancelled.get()) throw new OtaException("CANCELLED", "Update was cancelled");
-            return false;
-        }
-    }
-
-    private static void copyStream(Op op, InputStream in, OutputStream out) throws IOException, OtaException {
-        byte[] buffer = new byte[16384];
-        int read;
-        while ((read = in.read(buffer)) != -1) {
-            checkCancelled(op);
-            out.write(buffer, 0, read);
-        }
     }
 
     private long downloadTo(

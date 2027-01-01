@@ -37,15 +37,6 @@ function collect(dir) {
         walk(full);
       } else {
         const rel = relative(dir, full).split(sep).join("/");
-        // The bundled core dictionary ships with the APK; the native
-        // installer copies just this file into each staged bundle so updates
-        // stay small while other data files can still ship over the air.
-        if (
-          rel === "data/ecdict-core.json.gz" ||
-          rel === "data/ecdict-core.json"
-        ) {
-          continue;
-        }
         files[rel] = new Uint8Array(readFileSync(full));
       }
     }

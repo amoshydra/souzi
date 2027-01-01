@@ -19,22 +19,12 @@ import {
 } from "../lib/ai-entry-service";
 import {
   addAiHistory,
-  addEnglishHistory,
   addRecentLookup,
-  addHistory,
-  getDB,
-  getEnglishEntryByWord,
-  getEntryBySimp,
   isAiFavorite,
-  isFavorite,
   toggleAiFavorite,
-  toggleEnglishFavorite,
-  toggleFavorite,
   type ReusedExample,
 } from "../lib/db";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { loadRelatedWords } from "../lib/related";
-import type { RelatedWordGroups } from "../types";
 import { speakChinese, speakEnglish } from "../lib/speech";
 import { ExampleAudioButton } from "./ExampleAudioButton";
 
@@ -69,22 +59,14 @@ export function LookupView({
   onBack,
   onOpenLookup,
   onOpenSettings,
-  onSearchOffline,
   onSavedChange,
-  onOpenLocal,
-  isKnownWord,
-  lexiconReady = true,
   onToast,
 }: {
   term: string;
   onBack: () => void;
   onOpenLookup: (term: string) => void;
   onOpenSettings: () => void;
-  onSearchOffline: (term: string) => void;
   onSavedChange?: () => void;
-  onOpenLocal?: (kind: "en" | "zh", id: number) => void;
-  isKnownWord?: (word: string) => boolean;
-  lexiconReady?: boolean;
   onToast: (message: string, tone?: "default" | "error") => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -103,10 +85,7 @@ export function LookupView({
   const [status, setStatus] = useState("");
   const historyTerm = useRef<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [canSave, setCanSave] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const [localEntry, setLocalEntry] = useState<{ kind: "en" | "zh"; id: number } | null>(null);
-  const [related, setRelated] = useState<RelatedWordGroups | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -165,47 +144,9 @@ export function LookupView({
   }, [term, direction, t]);
 
   useEffect(() => {
-    if (!lexiconReady) return;
     let active = true;
-    const check = async () => {
-      setCanSave(true);
-      if (isHan(term)) {
-        const local = await getEntryBySimp(term);
-        if (!active) return;
-        if (local) {
-          setLocalEntry({ kind: "zh", id: local.id });
-          setSaved(await isFavorite(local.simp));
-        } else {
-          setLocalEntry(null);
-          setSaved(await isAiFavorite(term.trim().toLowerCase()));
-        }
-      } else {
-        const local = await getEnglishEntryByWord(term);
-        if (!active) return;
-        if (local) {
-          setLocalEntry({ kind: "en", id: local.id });
-          const db = await getDB();
-          setSaved(Boolean(await db.get("englishFavorites", local.word.toLowerCase())));
-        } else {
-          setLocalEntry(null);
-          setSaved(await isAiFavorite(term.trim().toLowerCase()));
-        }
-      }
-    };
-    void check();
-    return () => {
-      active = false;
-    };
-  }, [term, lexiconReady]);
-
-  useEffect(() => {
-    if (isHan(term)) {
-      setRelated(null);
-      return;
-    }
-    let active = true;
-    void loadRelatedWords("en").then((map) => {
-      if (active) setRelated(map[term.trim().toLowerCase()] ?? null);
+    void isAiFavorite(term.trim().toLowerCase()).then((value) => {
+      if (active) setSaved(value);
     });
     return () => {
       active = false;
@@ -218,62 +159,37 @@ export function LookupView({
     historyTerm.current = term;
     const remember = async () => {
       const normalized = term.trim().toLowerCase();
-      if (isHan(term)) {
-        const local = await getEntryBySimp(term);
-        if (local) await addHistory(local);
-        else await addAiHistory(normalized, "zh", term);
-        await addRecentLookup({
-          term: normalized,
-          direction: "zh",
-          headword: entry.headword,
-          pinyin: entry.pinyin ?? local?.pinyin,
-          gloss: local?.definitions[0] ?? entry.senses[0]?.zh ?? "",
-          localId: local?.id,
-        });
-      } else {
-        const local = await getEnglishEntryByWord(term);
-        if (local) await addEnglishHistory(local);
-        else await addAiHistory(normalized, "en", term);
-        await addRecentLookup({
-          term: normalized,
-          direction: "en",
-          headword: entry.headword,
-          phonetic: local?.phonetic,
-          gloss: local?.translations[0] ?? entry.senses[0]?.zh ?? "",
-          localId: local?.id,
-        });
-      }
+      const gloss =
+        direction === "zh"
+          ? entry.senses[0]?.en || entry.senses[0]?.zh || ""
+          : entry.senses[0]?.zh || entry.senses[0]?.en || "";
+      await addAiHistory(normalized, direction, entry.headword ?? term);
+      await addRecentLookup({
+        term: normalized,
+        direction,
+        headword: entry.headword ?? term,
+        pinyin: entry.pinyin,
+        gloss,
+      });
     };
     void remember();
-  }, [entry, term]);
+  }, [entry, term, direction]);
 
   const toggleSave = async () => {
-    if (isHan(term)) {
-      const local = await getEntryBySimp(term);
-      const gloss = local?.definitions[0] ?? entry?.senses[0]?.zh;
-      const next = local
-        ? await toggleFavorite(local)
-        : await toggleAiFavorite(term.trim().toLowerCase(), "zh", entry?.headword ?? term, {
-            pinyin: entry?.pinyin,
-            gloss,
-          });
-      setSaved(next);
-      onToast(next ? t("entry.saved") : t("entry.save"));
-      onSavedChange?.();
-    } else {
-      const local = await getEnglishEntryByWord(term);
-      const gloss = local?.translations[0] ?? entry?.senses[0]?.zh;
-      const phonetic = local ? local.phonetic : undefined;
-      const next = local
-        ? await toggleEnglishFavorite(local)
-        : await toggleAiFavorite(term.trim().toLowerCase(), "en", entry?.headword ?? term, {
-            phonetic,
-            gloss,
-          });
-      setSaved(next);
-      onToast(next ? t("entry.saved") : t("entry.save"));
-      onSavedChange?.();
-    }
+    const normalized = term.trim().toLowerCase();
+    const gloss =
+      direction === "zh"
+        ? entry?.senses[0]?.en || entry?.senses[0]?.zh
+        : entry?.senses[0]?.zh || entry?.senses[0]?.en;
+    const next = await toggleAiFavorite(
+      normalized,
+      direction,
+      entry?.headword ?? term,
+      { pinyin: entry?.pinyin, gloss },
+    );
+    setSaved(next);
+    onToast(next ? t("entry.saved") : t("entry.save"));
+    onSavedChange?.();
   };
 
   const describeError = (caught: unknown): string => {
@@ -441,7 +357,7 @@ export function LookupView({
         )}
         {entry && (
           <div className="entry-actions lookup-actions">
-            {canSave && (
+            {entry && (
               <button
                 type="button"
                 className={`button button-secondary entry-action ${saved ? "entry-action-saved" : ""}`}
@@ -469,15 +385,6 @@ export function LookupView({
               <Copy size={18} aria-hidden="true" />
               <span>{t("entry.copy")}</span>
             </button>
-            {localEntry && onOpenLocal && (
-              <button
-                type="button"
-                className="entry-local-link"
-                onClick={() => onOpenLocal(localEntry.kind, localEntry.id)}
-              >
-                {t("ai.dictionaryEntry")}
-              </button>
-            )}
           </div>
         )}
       </header>
@@ -493,13 +400,6 @@ export function LookupView({
               onClick={onOpenSettings}
             >
               {t("ai.openSettings")}
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => onSearchOffline(term)}
-            >
-              {t("ai.searchOffline")}
             </button>
           </div>
         </section>
@@ -531,9 +431,9 @@ export function LookupView({
             <button
               type="button"
               className="button button-secondary"
-              onClick={() => onSearchOffline(term)}
+              onClick={onOpenSettings}
             >
-              {t("ai.searchOffline")}
+              {t("ai.openSettings")}
             </button>
           </div>
         </section>
@@ -657,12 +557,7 @@ export function LookupView({
       )}
 
       {entry && !extrasLoading && (
-        <Extras
-          entry={entry}
-          related={related}
-          isKnownWord={isKnownWord}
-          onOpenLookup={onOpenLookup}
-        />
+        <Extras entry={entry} onOpenLookup={onOpenLookup} />
       )}
 
       {reused.length > 0 && (
@@ -735,51 +630,20 @@ export function LookupView({
 
 function Extras({
   entry,
-  related,
-  isKnownWord,
   onOpenLookup,
 }: {
   entry: AiEntry;
-  related: RelatedWordGroups | null;
-  isKnownWord?: (word: string) => boolean;
   onOpenLookup: (term: string) => void;
 }) {
   const { t } = useTranslation();
-  const seenSynonym = new Set(entry.synonyms.map((item) => item.word.toLowerCase()));
-  const seenAntonym = new Set(entry.antonyms.map((item) => item.word.toLowerCase()));
-
-  const stem = entry.headword.toLowerCase().slice(0, Math.max(4, entry.headword.length - 3));
-  let hidden = 0;
-  const valid = (word: string): boolean => {
-    if (!isKnownWord) return true;
-    const lower = word.toLowerCase();
-    const ok =
-      isKnownWord(lower) ||
-      lower.startsWith(stem) ||
-      lower.replace(/[^a-z]/g, "").length < 3;
-    if (!ok) hidden += 1;
-    return ok;
-  };
-
-  const synonyms = [
-    ...entry.synonyms.map((item) => ({ word: item.word, note: item.note ?? "" })),
-    ...(related?.synonyms ?? [])
-      .filter((word) => !seenSynonym.has(word.toLowerCase()))
-      .map((word) => ({ word, note: "" })),
-  ].filter((item) => valid(item.word));
-  const antonyms = [
-    ...entry.antonyms.map((item) => ({ word: item.word, note: item.note ?? "" })),
-    ...(related?.antonyms ?? [])
-      .filter((word) => !seenAntonym.has(word.toLowerCase()))
-      .map((word) => ({ word, note: "" })),
-  ].filter((item) => valid(item.word));
-  const relatedOnly = (related?.related ?? []).filter(
-    (word) =>
-      !seenSynonym.has(word.toLowerCase()) &&
-      !seenAntonym.has(word.toLowerCase()) &&
-      valid(word),
-  );
-  const family = entry.family.filter((item) => valid(item.word));
+  const synonyms = entry.synonyms.map((item) => ({
+    word: item.word,
+    note: item.note ?? "",
+  }));
+  const antonyms = entry.antonyms.map((item) => ({
+    word: item.word,
+    note: item.note ?? "",
+  }));
 
   return (
     <>
@@ -811,24 +675,12 @@ function Extras({
       />
       <ChipGroup
         label={t("ai.family")}
-        items={family.map((item) => ({
+        items={entry.family.map((item) => ({
           main: item.word,
           gloss: item.zh ?? "",
         }))}
         onOpenLookup={onOpenLookup}
       />
-      {hidden > 0 && (
-        <p className="lookup-status">
-          {t("ai.hiddenSuggestions", { count: hidden })}
-        </p>
-      )}
-      {relatedOnly.length > 0 && (
-        <ChipGroup
-          label={t("entry.relatedWords")}
-          items={relatedOnly.map((word) => ({ main: word, gloss: "" }))}
-          onOpenLookup={onOpenLookup}
-        />
-      )}
     </>
   );
 }

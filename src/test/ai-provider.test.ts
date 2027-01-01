@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { validateAiEntry, type AiEntry } from "../lib/ai-provider";
+import {
+  allowsNoAuth,
+  assertEndpointAllowed,
+  validateAiEntry,
+  type AiEntry,
+} from "../lib/ai-provider";
 
 function entry(overrides: Partial<AiEntry> = {}): AiEntry {
   return {
@@ -117,5 +122,21 @@ describe("validateAiEntry (Chinese direction)", () => {
       "zh",
     );
     expect(result.pass).toBe(true);
+  });
+});
+
+
+describe("provider endpoints", () => {
+  it("allows HTTPS and explicit private-network HTTP", () => {
+    expect(() => assertEndpointAllowed("https://api.example.com/v1", false)).not.toThrow();
+    expect(() => assertEndpointAllowed("http://127.0.0.1:8080/v1", false)).toThrow("cleartext-off");
+    expect(() => assertEndpointAllowed("http://127.0.0.1:8080/v1", true)).not.toThrow();
+    expect(() => assertEndpointAllowed("http://api.example.com/v1", true)).toThrow("insecure-endpoint");
+  });
+
+  it("allows local providers without an API key", () => {
+    expect(allowsNoAuth("http://127.0.0.1:11434/v1")).toBe(true);
+    expect(allowsNoAuth("http://192.168.1.20:8081/v1")).toBe(true);
+    expect(allowsNoAuth("https://api.example.com/v1")).toBe(false);
   });
 });

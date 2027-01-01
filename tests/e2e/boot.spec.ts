@@ -1,29 +1,24 @@
 import { expect, test } from "@playwright/test";
+import { openApp } from "./helpers/app";
 
-test("first run shows setup, skips into search, and persists the choice", async ({
+test("opens search directly, shows the AI setup banner, and keeps working after reload", async ({
   page,
 }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.goto("/");
-
-  await expect(
-    page.getByRole("heading", { name: "Add Chinese dictionary" }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Skip for now" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Skip for now" }).click();
-
-  const search = page.getByRole("searchbox", { name: "Search the dictionary" });
-  await expect(search).toBeVisible();
+  await openApp(page);
   await expect(page.getByRole("navigation", { name: "Mobile" })).toBeVisible();
+  await expect(
+    page.getByText("AI service isn't connected", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent words" })).toHaveCount(0);
 
   await page.reload();
-  await expect(search).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Add Chinese dictionary" }),
-  ).toHaveCount(0);
+    page.getByRole("searchbox", { name: "Search the dictionary" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent words" })).toHaveCount(0);
 
   expect(pageErrors).toEqual([]);
 });

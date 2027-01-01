@@ -92,12 +92,29 @@ export async function readSecret(name: string): Promise<string | null> {
 
 /** Returns true when the value landed in secure/encrypted storage. */
 export async function writeSecret(name: string, value: string): Promise<boolean> {
-  if (!value) return false;
+  if (!value) {
+    await deleteSecret(name);
+    return false;
+  }
   if (Capacitor.isNativePlatform()) {
     const secure = await nativeSecure();
     if (secure) {
       try {
         await secure.set(name, value);
+        // Remove stale plaintext copies written before a secure store worked.
+        const preferences = await nativePreferences();
+        if (preferences) {
+          try {
+            await preferences.remove(name);
+          } catch {
+            // ignore
+          }
+        }
+        try {
+          localStorage.removeItem(`${PREFIX}${name}`);
+        } catch {
+          // ignore
+        }
         return true;
       } catch {
         // fall through
@@ -106,7 +123,19 @@ export async function writeSecret(name: string, value: string): Promise<boolean>
     const preferences = await nativePreferences();
     if (preferences) {
       try {
+        if (secure) {
+          try {
+            await secure.remove(name);
+          } catch {
+            // ignore
+          }
+        }
         await preferences.set(name, value);
+        try {
+          localStorage.removeItem(`${PREFIX}${name}`);
+        } catch {
+          // ignore
+        }
         return false; // stored, but Preferences is not encrypted
       } catch {
         // fall through

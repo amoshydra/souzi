@@ -1,15 +1,10 @@
-export type EntryKind = "zh" | "en";
-
 export type Route =
   | { name: "search" }
-  | { name: "entry"; kind: EntryKind; id: number }
   | { name: "lookup"; term: string }
   | { name: "saved" }
   | { name: "settings" }
   | { name: "about" }
-  | { name: "downloads" }
-  | { name: "install" }
-  | { name: "import" };
+  | { name: "install" };
 
 export type Tab = "search" | "saved" | "settings";
 
@@ -29,12 +24,6 @@ export function parseHash(): Route {
   const hash = window.location.hash.replace(/^#\/?/, "");
   const [name, value] = hash.split("/");
 
-  if ((name === "entry" || name === "zh" || name === "en") && value) {
-    const id = Number(value);
-    if (Number.isFinite(id) && id > 0) {
-      return { name: "entry", kind: name === "en" ? "en" : "zh", id };
-    }
-  }
   if (name === "lookup" && value) {
     try {
       return { name: "lookup", term: decodeURIComponent(value) };
@@ -45,16 +34,12 @@ export function parseHash(): Route {
   if (name === "saved") return { name: "saved" };
   if (name === "settings") return { name: "settings" };
   if (name === "about") return { name: "about" };
-  if (name === "downloads") return { name: "downloads" };
   if (name === "install") return { name: "install" };
-  if (name === "import") return { name: "import" };
   return { name: "search" };
 }
 
 export function routeToHash(route: Route): string {
   switch (route.name) {
-    case "entry":
-      return `#/${route.kind}/${route.id}`;
     case "lookup":
       return `#/lookup/${encodeURIComponent(route.term)}`;
     case "saved":
@@ -63,12 +48,8 @@ export function routeToHash(route: Route): string {
       return "#/settings";
     case "about":
       return "#/about";
-    case "downloads":
-      return "#/downloads";
     case "install":
       return "#/install";
-    case "import":
-      return "#/import";
     default:
       return "#/";
   }
@@ -76,9 +57,7 @@ export function routeToHash(route: Route): string {
 
 export function routeKey(route: Route): string {
   if (route.name === "lookup") return `lookup/${route.term}`;
-  return route.name === "entry"
-    ? `entry/${route.kind}/${route.id}`
-    : route.name;
+  return route.name;
 }
 
 function isTabRoot(route: Route): boolean {
@@ -92,11 +71,7 @@ function isTabRoot(route: Route): boolean {
 export function tabForRoute(route: Route, fallback: Tab = "search"): Tab {
   if (route.name === "search") return "search";
   if (route.name === "saved") return "saved";
-  if (
-    route.name === "settings" ||
-    route.name === "downloads" ||
-    route.name === "import"
-  ) {
+  if (route.name === "settings" || route.name === "install") {
     return "settings";
   }
   return fallback;
@@ -111,17 +86,10 @@ function createStacks(): Record<Tab, Route[]> {
 }
 
 function stackForRoute(route: Route, tab: Tab): Route[] {
-  if (route.name === "downloads") {
+  if (route.name === "install") {
     return [{ name: "settings" }, route];
   }
-  if (route.name === "import") {
-    return [
-      { name: "settings" },
-      { name: "downloads" },
-      route,
-    ];
-  }
-  if (route.name === "entry" || route.name === "lookup" || route.name === "about") {
+  if (route.name === "lookup" || route.name === "about") {
     return [TAB_ROOTS[tab], route];
   }
   return [route];

@@ -1,20 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { openApp } from "./helpers/app";
 
 test("removed recent word stays removed after switching tabs", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: "Skip for now" })
-    .click({ timeout: 5_000 })
-    .catch(() => {
-      // Setup is already complete in this browser profile.
-    });
-  await page.locator("#dictionary-search").waitFor({ timeout: 30_000 });
+  await openApp(page);
 
-  // Seed the same entry across all stores a recent row can come from: a
-  // lookup with a different term ("ran"), its history entry ("run"), and AI
-  // history. Removing the row must clear every backing source.
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("souzi");
@@ -23,20 +14,7 @@ test("removed recent word stays removed after switching tabs", async ({
     });
     const now = Date.now();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(
-        ["englishHistory", "recentLookups", "aiHistory"],
-        "readwrite",
-      );
-      tx.objectStore("englishHistory").put({
-        id: 1,
-        key: "run",
-        word: "run",
-        phonetic: "",
-        translations: [],
-        tags: [],
-        savedAt: now,
-        viewedAt: now,
-      });
+      const tx = db.transaction(["recentLookups", "aiHistory"], "readwrite");
       tx.objectStore("recentLookups").put({
         term: "ran",
         direction: "en",
@@ -44,7 +22,7 @@ test("removed recent word stays removed after switching tabs", async ({
         viewedAt: now,
       });
       tx.objectStore("aiHistory").put({
-        term: "ran",
+        term: "run",
         direction: "en",
         headword: "run",
         viewedAt: now,
@@ -57,10 +35,11 @@ test("removed recent word stays removed after switching tabs", async ({
   });
 
   await page.reload();
-  await page.locator("#dictionary-search").waitFor({ timeout: 30_000 });
+  await expect(
+    page.getByRole("searchbox", { name: "Search the dictionary" }),
+  ).toBeVisible();
   const rows = page.locator(".history-item", { hasText: "run" });
   await expect(rows).toHaveCount(2);
-  // Click the history-backed row; the lookup row uses a different term key.
   await rows.last().locator(".history-remove").click();
   await expect(rows).toHaveCount(0);
 
@@ -72,6 +51,8 @@ test("removed recent word stays removed after switching tabs", async ({
     .getByRole("navigation", { name: "Mobile" })
     .getByRole("button", { name: /Search/ })
     .click();
-  await expect(page.locator("#dictionary-search")).toBeVisible();
+  await expect(
+    page.locator("#dictionary-search"),
+  ).toBeVisible();
   await expect(page.locator(".history-item", { hasText: "run" })).toHaveCount(0);
 });

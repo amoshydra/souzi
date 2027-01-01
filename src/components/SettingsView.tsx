@@ -35,15 +35,11 @@ import {
 export function SettingsView({
   theme,
   onThemeChange,
-  onDownloads,
   onAbout,
-  pendingPacks = 0,
 }: {
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
-  onDownloads: () => void;
   onAbout: () => void;
-  pendingPacks?: number;
 }) {
   const { t } = useTranslation();
   useDocumentTitle(t("settings.title"));
@@ -162,27 +158,6 @@ export function SettingsView({
         <h1>{t("settings.title")}</h1>
         <p>{t("settings.subtitle")}</p>
       </header>
-
-      <section className="settings-card">
-        <div className="settings-card-head">
-          <div>
-            <h2>{t("settings.packsTitle")}</h2>
-            <p>{t("settings.packsBody")}</p>
-          </div>
-        </div>
-        {pendingPacks > 0 && (
-          <p className="settings-pending" role="status">
-            {t("settings.pendingPacks", { count: pendingPacks })}
-          </p>
-        )}
-        <button
-          type="button"
-          className="text-action"
-          onClick={onDownloads}
-        >
-          {t("settings.open")}
-        </button>
-      </section>
 
       <section className="settings-card">
         <div className="settings-card-head">

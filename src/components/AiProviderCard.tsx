@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  AI_PROVIDER_PRESETS,
+  allowsNoAuth,
+  clearAiProvider,
   fetchAiModels,
   hydrateAiProvider,
   loadAiProvider,
@@ -12,17 +13,13 @@ import {
 } from "../lib/ai-provider";
 
 export function AiProviderCard({
-  compact = false,
   onSaved,
 }: {
-  compact?: boolean;
   onSaved?: () => void;
 }) {
   const { t } = useTranslation();
   const saved = loadAiProvider();
-  const [baseUrl, setBaseUrl] = useState(
-    saved?.baseUrl ?? AI_PROVIDER_PRESETS[0].baseUrl,
-  );
+  const [baseUrl, setBaseUrl] = useState(saved?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState(saved?.apiKey ?? "");
   const [model, setModel] = useState(saved?.model ?? "");
   const [models, setModels] = useState<string[]>([]);
@@ -30,6 +27,7 @@ export function AiProviderCard({
   const [busy, setBusy] = useState<"models" | "test" | null>(null);
   const [validation, setValidation] = useState<AiValidation | null>(null);
   const [tested, setTested] = useState(false);
+  const [hasSavedConfig, setHasSavedConfig] = useState(Boolean(saved));
 
   useEffect(() => {
     void hydrateAiProvider().then(() => {
@@ -52,6 +50,7 @@ export function AiProviderCard({
   };
 
   const config: AiProviderConfig = { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() };
+  const keyRequired = !config.apiKey && !allowsNoAuth(config.baseUrl);
 
   const loadModels = async () => {
     setBusy("models");
@@ -77,6 +76,7 @@ export function AiProviderCard({
       setValidation(result);
       if (result.pass) {
         await saveAiProvider(config);
+        setHasSavedConfig(true);
         onSaved?.();
       }
       setStatus(
@@ -97,9 +97,20 @@ export function AiProviderCard({
 
   const save = () => {
     void saveAiProvider(config).then(() => {
+      setHasSavedConfig(true);
       setStatus(t("ai.saved"));
       onSaved?.();
     });
+  };
+
+  const disconnect = async () => {
+    await clearAiProvider();
+    setApiKey("");
+    setModels([]);
+    setValidation(null);
+    setHasSavedConfig(false);
+    setStatus(t("ai.disconnected"));
+    onSaved?.();
   };
 
   return (
@@ -110,22 +121,6 @@ export function AiProviderCard({
           <p>{t("ai.body")}</p>
         </div>
       </div>
-
-      {!compact && (
-        <label className="ai-field">
-          <span>{t("ai.provider")}</span>
-          <select
-            value={AI_PROVIDER_PRESETS.some((p) => p.baseUrl === baseUrl) ? baseUrl : ""}
-            onChange={(event) => setBaseUrl(event.target.value)}
-          >
-            {AI_PROVIDER_PRESETS.map((preset) => (
-              <option key={preset.name} value={preset.baseUrl}>
-                {preset.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
 
       <label className="ai-field">
         <span>{t("ai.baseUrl")}</span>
@@ -145,7 +140,7 @@ export function AiProviderCard({
           type="password"
           value={apiKey}
           onChange={(event) => setApiKey(event.target.value)}
-          placeholder="sk-…"
+          placeholder={t("ai.apiKeyPlaceholder")}
           autoComplete="off"
         />
       </label>
@@ -170,7 +165,7 @@ export function AiProviderCard({
             type="button"
             className="button button-ghost button-small"
             onClick={() => void loadModels()}
-            disabled={busy !== null || !baseUrl || !apiKey}
+            disabled={busy !== null || !baseUrl || keyRequired}
           >
             {busy === "models" ? t("ai.loading") : t("ai.loadModels")}
           </button>
@@ -182,7 +177,7 @@ export function AiProviderCard({
           type="button"
           className="button button-primary button-small"
           onClick={() => void test()}
-          disabled={busy !== null || !baseUrl || !model || !apiKey}
+          disabled={busy !== null || !baseUrl || !model || keyRequired}
         >
           {busy === "test" ? t("ai.testing") : t("ai.test")}
         </button>
@@ -190,10 +185,19 @@ export function AiProviderCard({
           type="button"
           className="button button-ghost button-small"
           onClick={save}
-          disabled={!baseUrl || !model}
+          disabled={!baseUrl || !model || keyRequired}
         >
           {t("ai.save")}
         </button>
+        {(apiKey || hasSavedConfig) && (
+          <button
+            type="button"
+            className="button button-ghost button-small"
+            onClick={() => void disconnect()}
+          >
+            {t("ai.disconnect")}
+          </button>
+        )}
       </div>
 
       {status && (

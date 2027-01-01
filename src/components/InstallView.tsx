@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, Download, ExternalLink, Smartphone } from "lucide-react";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
-const RELEASES_URL = "https://github.com/amoshydra/souzi/releases/latest";
+const RELEASES_URL = "https://github.com/amoshydra/souzi/releases";
 
 export function InstallView({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation();

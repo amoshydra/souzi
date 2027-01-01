@@ -12,8 +12,6 @@ public class MainActivity extends BridgeActivity {
         // Decide which web bundle Bridge should serve before it reads the
         // persisted server path.
         WebUpdater.get(this).prepare(savedInstanceState);
-        registerPlugin(DictionaryDownloaderPlugin.class);
-        registerPlugin(FullEnglishDictionaryPlugin.class);
         registerPlugin(SpeechPlugin.class);
         registerPlugin(LlmStreamPlugin.class);
         registerPlugin(WebBundlePlugin.class);

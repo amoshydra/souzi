@@ -7,8 +7,8 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor
  *   phase 1 (core)   — senses, each with its own examples
  *   phase 2 (extras) — collocations, synonyms, antonyms, phrases, family, tip
  *
- * The provider is OpenAI-compatible. Requests are phrased as the same task the
- * build pipeline uses, so tested providers produce renderable entries.
+ * The endpoint speaks a chat-completions-compatible API. No provider is built
+ * in or recommended; users configure their own base URL, model and key.
  */
 
 export type AiProviderConfig = {
@@ -16,17 +16,6 @@ export type AiProviderConfig = {
   model: string;
   apiKey: string;
 };
-
-export const AI_PROVIDER_PRESETS: { name: string; baseUrl: string }[] = [
-  { name: "OpenCode Go", baseUrl: "https://opencode.ai/zen/go/v1" },
-  { name: "OpenAI", baseUrl: "https://api.openai.com/v1" },
-  { name: "DeepSeek", baseUrl: "https://api.deepseek.com/v1" },
-  { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1" },
-  { name: "Groq", baseUrl: "https://api.groq.com/openai/v1" },
-  { name: "Ollama (local)", baseUrl: "http://127.0.0.1:11434/v1" },
-  { name: "LM Studio (local)", baseUrl: "http://127.0.0.1:1234/v1" },
-  { name: "Custom", baseUrl: "" },
-];
 
 export type AiExample = { en: string; zh: string };
 export type AiSense = { pos: string; zh: string; en: string; examples: AiExample[] };
@@ -232,6 +221,14 @@ export function saveAllowCleartext(value: boolean): void {
   }
 }
 
+export function allowsNoAuth(raw: string): boolean {
+  try {
+    return isPrivateHost(new URL(raw).hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function isPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (
@@ -333,16 +330,23 @@ async function withKey(config: AiProviderConfig): Promise<AiProviderConfig> {
   if (config.apiKey) return config;
   await hydrateAiProvider();
   const current = cachedConfig ?? loadAiProvider();
-  if (!current?.apiKey) {
-    throw new Error("missing-api-key");
-  }
-  return current;
+  if (current?.apiKey) return current;
+  if (allowsNoAuth(config.baseUrl)) return config;
+  throw new Error("missing-api-key");
 }
 
 export async function saveAiProvider(config: AiProviderConfig): Promise<void> {
   cachedConfig = config;
+  const { writeSecret, deleteSecret } = await import("./secure-store");
+  if (!config.apiKey) {
+    await deleteSecret("ai-api-key");
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ baseUrl: config.baseUrl, model: config.model, apiKey: "" }),
+    );
+    return;
+  }
   // Never persist the key in plain localStorage when secure storage works.
-  const { writeSecret } = await import("./secure-store");
   const stored = await writeSecret("ai-api-key", config.apiKey);
   localStorage.setItem(
     STORAGE_KEY,
@@ -350,19 +354,30 @@ export async function saveAiProvider(config: AiProviderConfig): Promise<void> {
   );
 }
 
-export function clearAiProvider(): void {
+export async function clearAiProvider(): Promise<void> {
   cachedConfig = null;
-  localStorage.removeItem(STORAGE_KEY);
-  void import("./secure-store").then(({ deleteSecret }) => deleteSecret("ai-api-key"));
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // storage unavailable
+  }
+  try {
+    const { deleteSecret } = await import("./secure-store");
+    await deleteSecret("ai-api-key");
+  } catch {
+    // storage unavailable
+  }
 }
 
 function requestHeaders(config: AiProviderConfig): Record<string, string> {
-  return {
+  const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "User-Agent": "souzi-app/0.3",
-    "x-opencode-session": randomId(),
-    Authorization: `Bearer ${config.apiKey}`,
   };
+  if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
+  if (Capacitor.isNativePlatform()) {
+    headers["User-Agent"] = "souzi-app";
+  }
+  return headers;
 }
 
 function randomId(): string {
@@ -378,13 +393,12 @@ export function isCorsFailure(error: unknown): boolean {
   return /failed to fetch|networkerror|network error/i.test(message);
 }
 
-/** Prefer flash/fast models; keep the API's order for the rest. */
+/** Prefer lightweight models; keep the API's order for the rest. */
 export function rankAiModels(models: string[]): string[] {
   const score = (model: string): number => {
     const value = model.toLowerCase();
-    if (value.includes("deepseek") && value.includes("flash")) return 0;
-    if (/(flash|fast|mini|turbo|lite|haiku)/.test(value)) return 1;
-    if (/(pro|max|opus|sonnet|large|thinking|reason)/.test(value)) return 3;
+    if (/(flash|fast|mini|turbo|lite)/.test(value)) return 1;
+    if (/(pro|max|large|thinking|reason)/.test(value)) return 3;
     return 2;
   };
   return [...models].sort((a, b) => score(a) - score(b) || a.localeCompare(b));

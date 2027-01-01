@@ -32,11 +32,11 @@ if [[ -f "$keystore" ]]; then
   echo "means users can no longer install app updates)."
   if [[ ! -f "$storepass_file" || ! -f "$keypass_file" ]]; then
     echo "ERROR: $storepass_file / $keypass_file are missing, so the existing"
-    echo "keystore's passwords are unknown. Delete $keystore and rerun this script"
-    echo "to regenerate a fresh keystore."
+    echo "keystore's passwords are unknown. Restore the password files or your"
+    echo "keystore backup; do NOT delete the keystore because it signs app updates."
     exit 1
   fi
-  store_password=$(>"$storepass_file" cat "$storepass_file")
+  store_password=$(cat "$storepass_file")
   key_password=$(cat "$keypass_file")
 else
   echo "Generating a new keystore…"
