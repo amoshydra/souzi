@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "bundleId": "web-132-165540e",
+  "version": "0.4.6-alpha",
+  "gitSha": "165540e9492732d4223af87874cff72dec6f20db",
+  "builtAt": "2027-01-01T11:23:03+08:00",
+  "buildNumber": 132,
+  "minBridge": 1,
+  "minNativeVersionCode": 0,
+  "dbVersion": 9,
+  "url": "https://amoshydra.github.io/souzi/android/bundles/web-132-165540e.zip",
+  "bytes": 707337,
+  "sha256": "2f773d22595bed1c186993269ddbb41276e2d75315b82b2e528e6abea0c12a14",
+  "keyId": "ota-1",
+  "signature": "WUgyXq2fGsb9pqUr9UGkyx1C1COvIk2ZyTErguIAjBnj+Ni81LXDDU6lpr/DRbFUrxQ5pxX65DYLIlmq1S4bMw=="
+}
