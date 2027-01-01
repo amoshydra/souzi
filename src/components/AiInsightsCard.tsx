@@ -55,7 +55,7 @@ export function AiInsightsCard() {
         </dl>
         <button
           type="button"
-          className="button button-ghost button-small"
+          className="text-action"
           onClick={() => {
             resetUsage();
             setUsage(loadUsage());
