@@ -12,6 +12,7 @@ type ExampleAudioButtonProps = {
   text: string;
   lang: "en" | "zh";
   onToast: (message: string, tone?: "default" | "error") => void;
+  ariaLabel?: string;
 };
 
 /**
@@ -22,6 +23,7 @@ export function ExampleAudioButton({
   text,
   lang,
   onToast,
+  ariaLabel,
 }: ExampleAudioButtonProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -35,7 +37,8 @@ export function ExampleAudioButton({
 
   const label = active
     ? t("a11y.stopReading")
-    : t(
+    : ariaLabel ??
+      t(
         lang === "zh"
           ? "a11y.readChineseSentence"
           : "a11y.readEnglishSentence",

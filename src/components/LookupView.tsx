@@ -557,6 +557,14 @@ export function LookupView({
                   lang={primaryLang === "en" ? "en" : "zh-Hans"}
                 >
                   {mainGloss}
+                  {mainGloss && (
+                    <ExampleAudioButton
+                      text={mainGloss}
+                      lang={isHan(mainGloss) ? "zh" : "en"}
+                      ariaLabel={t("a11y.listenTo", { word: mainGloss })}
+                      onToast={onToast}
+                    />
+                  )}
                 </span>
               </h2>
               {subGloss && (
@@ -565,6 +573,12 @@ export function LookupView({
                   lang={secondaryLang === "en" ? "en" : "zh-Hans"}
                 >
                   {subGloss}
+                  <ExampleAudioButton
+                    text={subGloss}
+                    lang={isHan(subGloss) ? "zh" : "en"}
+                    ariaLabel={t("a11y.listenTo", { word: subGloss })}
+                    onToast={onToast}
+                  />
                 </p>
               )}
               <ul className="example-list lookup-examples">
@@ -659,9 +673,23 @@ export function LookupView({
               <li className="example-item" key={index}>
                 <p className="example-text" lang="en">
                   {renderEnglish(item.en)}
+                  {item.en && (
+                    <ExampleAudioButton
+                      text={item.en}
+                      lang="en"
+                      onToast={onToast}
+                    />
+                  )}
                 </p>
                 <p className="example-translation" lang="zh-Hans">
                   {item.zh}
+                  {item.zh && (
+                    <ExampleAudioButton
+                      text={item.zh}
+                      lang="zh"
+                      onToast={onToast}
+                    />
+                  )}
                 </p>
                 <p className="lookup-source">
                   {t("ai.reusedFrom", { word: item.source })}
