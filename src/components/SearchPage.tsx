@@ -141,10 +141,10 @@ export function SearchPage({
   );
   const spellingForQuery = useMemo(
     () =>
-      suggestions && trimmedQuery && !isHanQuery
+      suggestions && trimmedQuery && !isHanQuery && suggestionsForQuery.length === 0
         ? suggestSpellings(suggestions, trimmedQuery, 3)
         : [],
-    [suggestions, trimmedQuery, isHanQuery],
+    [suggestions, trimmedQuery, isHanQuery, suggestionsForQuery.length],
   );
   const lookupTerm = resolveLookupSuggestion(suggestions, trimmedQuery);
   const examples = suggestions?.examples ?? [];

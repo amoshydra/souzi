@@ -12,6 +12,33 @@ There is no Souzi server, no account, no analytics, and no tracking. Lookup
 terms are sent only to the model endpoint you choose; recent words, saved
 entries, cached generated entries and suggestions stay on your device.
 
+## Screens
+
+All screenshots are from the mobile layout (390×844).
+
+<table>
+  <tr>
+    <td><img src="docs/home-mobile.png" alt="Home" width="220"></td>
+    <td><img src="docs/suggestions-mobile.png" alt="Word suggestions" width="220"></td>
+    <td><img src="docs/lookup-mobile.png" alt="AI lookup entry" width="220"></td>
+  </tr>
+  <tr>
+    <td align="center">Home</td>
+    <td align="center">Word suggestions</td>
+    <td align="center">AI lookup</td>
+  </tr>
+  <tr>
+    <td><img src="docs/saved-mobile.png" alt="Saved words" width="220"></td>
+    <td><img src="docs/settings-mobile.png" alt="AI settings" width="220"></td>
+    <td><img src="docs/about-mobile.png" alt="About" width="220"></td>
+  </tr>
+  <tr>
+    <td align="center">Saved words</td>
+    <td align="center">AI settings</td>
+    <td align="center">About</td>
+  </tr>
+</table>
+
 ## What works
 
 - English and Chinese lookup through your configured AI model and compatible chat-completions endpoint, including examples, collocations, phrases, related words and parts of speech.
