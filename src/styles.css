@@ -6825,10 +6825,16 @@ body {
 /* Mobile: a tappable list runs edge to edge; its content keeps the page gutter. */
 @media (max-width: 47.5em) {
   .result-list,
+  .lookup-result,
   .history-list,
   .saved-list,
   .pair-list {
     margin-inline: calc(-1 * var(--page-gutter));
+  }
+
+  .lookup-result {
+    width: calc(100% + 2 * var(--page-gutter));
+    max-width: none;
   }
 
   .result-card,
