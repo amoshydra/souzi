@@ -631,6 +631,10 @@ export const zhHant = {
     speechUnsupported: "你的語音引擎不支援 {{language}}。",
     copy: "複製失敗。",
     fullRemove: "無法移除完整詞典。",
+    appCrashTitle: "發生了一些問題",
+    appCrashBody: "此頁面遇到了未預期的錯誤。你儲存的詞語、紀錄和設定仍保留在此裝置上。",
+    reloadApp: "重新載入應用程式",
+    goToSearch: "前往搜尋",
   },
 
   units: {
@@ -648,6 +652,9 @@ export const zhHant = {
     apiKeyPlaceholder: "你的 API 金鑰",
     model: "模型",
     modelPlaceholder: "選擇模型",
+    modelNamePlaceholder: "輸入模型名稱",
+    modelListFailed: "無法載入模型清單（{{detail}}）。請手動輸入模型名稱。",
+    modelListEmpty: "服務沒有傳回任何模型。請手動輸入模型名稱。",
     loadModels: "載入模型",
     loading: "載入中…",
     modelsLoaded: "共 {{count}} 個模型",

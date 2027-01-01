@@ -631,6 +631,10 @@ export const zhHans = {
     speechUnsupported: "你的语音引擎不支持 {{language}}。",
     copy: "复制失败。",
     fullRemove: "无法移除完整词典。",
+    appCrashTitle: "出了点问题",
+    appCrashBody: "此页面遇到了意外错误。你保存的词语、历史和设置仍保留在本设备上。",
+    reloadApp: "重新加载应用",
+    goToSearch: "前往搜索",
   },
 
   units: {
@@ -648,6 +652,9 @@ export const zhHans = {
     apiKeyPlaceholder: "你的 API 密钥",
     model: "模型",
     modelPlaceholder: "选择模型",
+    modelNamePlaceholder: "输入模型名称",
+    modelListFailed: "无法加载模型列表（{{detail}}）。请手动输入模型名称。",
+    modelListEmpty: "服务没有返回任何模型。请手动输入模型名称。",
     loadModels: "加载模型",
     loading: "加载中…",
     modelsLoaded: "共 {{count}} 个模型",

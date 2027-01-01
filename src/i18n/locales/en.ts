@@ -658,6 +658,11 @@ export const en = {
     speechUnsupported: "Your speech engine does not support {{language}}.",
     copy: "Could not copy.",
     fullRemove: "The full dictionary could not be removed.",
+    appCrashTitle: "Something went wrong",
+    appCrashBody:
+      "This screen hit an unexpected error. Your saved words, history and settings are still on this device.",
+    reloadApp: "Reload app",
+    goToSearch: "Go to search",
   },
 
   units: {
@@ -675,6 +680,11 @@ export const en = {
     apiKeyPlaceholder: "Your API key",
     model: "Model",
     modelPlaceholder: "Choose a model",
+    modelNamePlaceholder: "Type the model name",
+    modelListFailed:
+      "Couldn't load the model list ({{detail}}). Enter the model name manually.",
+    modelListEmpty:
+      "The endpoint returned no models. Enter the model name manually.",
     loadModels: "Load models",
     loading: "Loading…",
     modelsLoaded: "{{count}} models available",

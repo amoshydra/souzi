@@ -170,7 +170,8 @@ pnpm test:e2e
 Unit tests cover AI provider validation, suggestion helpers, navigation, OTA
 config and wrapper behavior, and locale catalog parity. Playwright tests cover
 boot, autosuggest, AI lookup with a mocked provider, saved words, recent-word
-removal, language switching and model loading/selection.
+removal, language switching, model loading/selection, manual model fallback and
+render-error recovery.
 
 ## Data licenses
 

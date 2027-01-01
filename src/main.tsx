@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { initI18n } from "./i18n";
 import App from "./App";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./styles.css";
 
 // The native shell loads local assets and does not use a service worker.
@@ -18,7 +19,11 @@ async function bootstrap(): Promise<void> {
   } catch {
     // initI18n already falls back to English.
   }
-  createRoot(document.getElementById("root")!).render(<App />);
+  createRoot(document.getElementById("root")!).render(
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>,
+  );
 }
 
 void bootstrap();

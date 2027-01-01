@@ -4513,6 +4513,11 @@ html:lang(zh) .en-match-kind {
   min-width: 0;
 }
 
+.ai-model-row input {
+  flex: 1;
+  min-width: 0;
+}
+
 .ai-field .ai-model-row select {
   flex: 1;
   min-width: 0;
@@ -6920,4 +6925,54 @@ body {
 
 .ota-actions .button {
   margin-top: 0;
+}
+
+
+/* Root render-error recovery screen. */
+.app-crash {
+  max-width: 32rem;
+  margin: clamp(3rem, 12vh, 7rem) auto 0;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  text-align: center;
+}
+
+.app-crash-mark {
+  width: 3rem;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.app-crash h1 {
+  margin: 1rem 0 0.375rem;
+  font-family: var(--font-han);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.app-crash p {
+  max-width: 26rem;
+  margin: 0 auto;
+  color: var(--muted);
+  font-size: var(--type-body-small-size);
+  line-height: var(--type-body-line);
+}
+
+.app-crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
 }

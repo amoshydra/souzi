@@ -24,6 +24,7 @@ export function AiProviderCard({
   const [apiKey, setApiKey] = useState(saved?.apiKey ?? "");
   const [model, setModel] = useState(saved?.model ?? "");
   const [models, setModels] = useState<string[]>([]);
+  const [manualModel, setManualModel] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<"models" | "test" | null>(null);
   const [validation, setValidation] = useState<AiValidation | null>(null);
@@ -60,10 +61,17 @@ export function AiProviderCard({
     try {
       const list = await fetchAiModels(config);
       setModels(list);
+      if (!list.length) {
+        setManualModel(true);
+        setStatus(t("ai.modelListEmpty"));
+        return;
+      }
+      setManualModel(false);
       setStatus(t("ai.modelsLoaded", { count: list.length }));
-      if (!model && list.length) setModel(list[0]);
+      if (!model) setModel(list[0]);
     } catch (error) {
-      setStatus(describeError(error));
+      setManualModel(true);
+      setStatus(t("ai.modelListFailed", { detail: describeError(error) }));
     } finally {
       setBusy(null);
     }
@@ -156,27 +164,37 @@ export function AiProviderCard({
       <label className="ai-field">
         <span>{t("ai.model")}</span>
         <div className="ai-model-row">
-          <span className="ai-select-wrap">
-            <select
+          {manualModel ? (
+            <input
               value={model}
               onChange={(event) => setModel(event.target.value)}
-              disabled={busy === "models"}
-            >
-              <option value="" disabled>
-                {t("ai.modelPlaceholder")}
-              </option>
-              {modelOptions.map((id) => (
-                <option key={id} value={id}>
-                  {id}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="ai-select-chevron"
-              size={16}
-              aria-hidden="true"
+              placeholder={t("ai.modelNamePlaceholder")}
+              autoComplete="off"
+              spellCheck={false}
             />
-          </span>
+          ) : (
+            <span className="ai-select-wrap">
+              <select
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                disabled={busy === "models"}
+              >
+                <option value="" disabled>
+                  {t("ai.modelPlaceholder")}
+                </option>
+                {modelOptions.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="ai-select-chevron"
+                size={16}
+                aria-hidden="true"
+              />
+            </span>
+          )}
           <button
             type="button"
             className="button button-ghost button-small"
