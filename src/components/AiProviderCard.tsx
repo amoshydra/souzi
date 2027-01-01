@@ -51,6 +51,7 @@ export function AiProviderCard({
 
   const config: AiProviderConfig = { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() };
   const keyRequired = !config.apiKey && !allowsNoAuth(config.baseUrl);
+  const modelOptions = model && !models.includes(model) ? [model, ...models] : models;
 
   const loadModels = async () => {
     setBusy("models");
@@ -127,7 +128,10 @@ export function AiProviderCard({
         <input
           type="url"
           value={baseUrl}
-          onChange={(event) => setBaseUrl(event.target.value)}
+          onChange={(event) => {
+            setBaseUrl(event.target.value);
+            setModels([]);
+          }}
           placeholder="https://api.example.com/v1"
           autoComplete="off"
           spellCheck={false}
@@ -139,7 +143,10 @@ export function AiProviderCard({
         <input
           type="password"
           value={apiKey}
-          onChange={(event) => setApiKey(event.target.value)}
+          onChange={(event) => {
+            setApiKey(event.target.value);
+            setModels([]);
+          }}
           placeholder={t("ai.apiKeyPlaceholder")}
           autoComplete="off"
         />
@@ -148,19 +155,20 @@ export function AiProviderCard({
       <label className="ai-field">
         <span>{t("ai.model")}</span>
         <div className="ai-model-row">
-          <input
+          <select
             value={model}
             onChange={(event) => setModel(event.target.value)}
-            list="ai-models"
-            placeholder={t("ai.modelPlaceholder")}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <datalist id="ai-models">
-            {models.map((id) => (
-              <option key={id} value={id} />
+            disabled={busy === "models"}
+          >
+            <option value="" disabled>
+              {t("ai.modelPlaceholder")}
+            </option>
+            {modelOptions.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
             ))}
-          </datalist>
+          </select>
           <button
             type="button"
             className="button button-ghost button-small"

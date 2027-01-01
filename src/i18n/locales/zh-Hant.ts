@@ -647,7 +647,7 @@ export const zhHant = {
     apiKey: "金鑰",
     apiKeyPlaceholder: "你的 API 金鑰",
     model: "模型",
-    modelPlaceholder: "選擇模型，或輸入模型名稱",
+    modelPlaceholder: "選擇模型",
     loadModels: "載入模型",
     loading: "載入中…",
     modelsLoaded: "共 {{count}} 個模型",

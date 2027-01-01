@@ -3312,7 +3312,7 @@ html.keyboard-open .bottom-nav {
   flex-wrap: wrap;
 }
 
-.setup-shell .ai-model-row input {
+.setup-shell .ai-model-row select {
   flex: 1 1 12rem;
   min-width: 0;
 }
@@ -4507,8 +4507,9 @@ html:lang(zh) .en-match-kind {
   align-items: center;
 }
 
-.ai-model-row input {
+.ai-model-row select {
   flex: 1;
+  min-width: 0;
 }
 
 .ai-actions {

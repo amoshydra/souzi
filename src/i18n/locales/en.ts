@@ -674,7 +674,7 @@ export const en = {
     apiKey: "Key",
     apiKeyPlaceholder: "Your API key",
     model: "Model",
-    modelPlaceholder: "Choose a model, or type its name",
+    modelPlaceholder: "Choose a model",
     loadModels: "Load models",
     loading: "Loading…",
     modelsLoaded: "{{count}} models available",
