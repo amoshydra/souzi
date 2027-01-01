@@ -4507,9 +4507,34 @@ html:lang(zh) .en-match-kind {
   align-items: center;
 }
 
+.ai-select-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .ai-model-row select {
   flex: 1;
   min-width: 0;
+  padding-right: 2.25rem;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.ai-model-row select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-select-chevron {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 .ai-actions {

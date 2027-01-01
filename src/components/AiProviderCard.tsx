@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChevronDown } from "lucide-react";
 import {
   allowsNoAuth,
   clearAiProvider,
@@ -155,20 +156,27 @@ export function AiProviderCard({
       <label className="ai-field">
         <span>{t("ai.model")}</span>
         <div className="ai-model-row">
-          <select
-            value={model}
-            onChange={(event) => setModel(event.target.value)}
-            disabled={busy === "models"}
-          >
-            <option value="" disabled>
-              {t("ai.modelPlaceholder")}
-            </option>
-            {modelOptions.map((id) => (
-              <option key={id} value={id}>
-                {id}
+          <span className="ai-select-wrap">
+            <select
+              value={model}
+              onChange={(event) => setModel(event.target.value)}
+              disabled={busy === "models"}
+            >
+              <option value="" disabled>
+                {t("ai.modelPlaceholder")}
               </option>
-            ))}
-          </select>
+              {modelOptions.map((id) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="ai-select-chevron"
+              size={16}
+              aria-hidden="true"
+            />
+          </span>
           <button
             type="button"
             className="button button-ghost button-small"
