@@ -6611,9 +6611,9 @@ body {
 .ai-field input,
 .ai-field select {
   min-height: 44px;
-  padding: 0.5rem 0.65rem;
+  padding: 0 0.75rem;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .ai-field input:focus,
@@ -6622,6 +6622,7 @@ body {
 }
 
 .ai-actions {
+  align-items: center;
   gap: 0.5rem;
   margin-top: 1rem;
 }

@@ -36,6 +36,14 @@ test("loads endpoint models into a native select", async ({ page }) => {
 
   await model.selectOption("model-b");
   await expect(model).toHaveValue("model-b");
+  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(localStorage.getItem("souzi-ai-provider") ?? "{}").model,
+      ),
+    )
+    .toBe("model-b");
 });
 
 
@@ -67,12 +75,14 @@ test("falls back to manual model entry when the model list cannot be loaded", as
   const manual = page.locator(".ai-model-row input");
   await expect(manual).toBeVisible();
   await manual.fill("manual-model");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(
-    page.getByText("Saved. The AI service is on for this device."),
-  ).toBeVisible();
-  const stored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("souzi-ai-provider") ?? "{}"),
-  );
-  expect(stored.model).toBe("manual-model");
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await manual.blur();
+  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(localStorage.getItem("souzi-ai-provider") ?? "{}").model,
+      ),
+    )
+    .toBe("manual-model");
 });

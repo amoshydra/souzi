@@ -59,9 +59,10 @@ pnpm dev
 ```
 
 Open the local URL. In **Settings → AI dictionary**, enter your own compatible
-endpoint URL, model name and API key to generate entries. No provider is
-bundled or recommended. The app works without an endpoint for browsing
-suggestions, recent words and cached entries.
+endpoint URL, model name and API key to generate entries. Changes save
+automatically on this device. No provider is bundled or recommended. The app
+works without an endpoint for browsing suggestions, recent words and cached
+entries.
 
 To test the production PWA:
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 import {
@@ -13,23 +13,96 @@ import {
   type AiValidation,
 } from "../lib/ai-provider";
 
+function normalizeConfig(config: AiProviderConfig): AiProviderConfig {
+  return {
+    baseUrl: config.baseUrl.trim(),
+    model: config.model.trim(),
+    apiKey: config.apiKey.trim(),
+  };
+}
+
+function isSavableConfig(config: AiProviderConfig): boolean {
+  if (!config.baseUrl || !config.model) return false;
+  let url: URL;
+  try {
+    url = new URL(config.baseUrl);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (!config.apiKey && !allowsNoAuth(config.baseUrl)) return false;
+  return true;
+}
+
+function sameConfig(
+  a: AiProviderConfig | null,
+  b: AiProviderConfig,
+): boolean {
+  return Boolean(
+    a && a.baseUrl === b.baseUrl && a.model === b.model && a.apiKey === b.apiKey,
+  );
+}
+
 export function AiProviderCard({
   onSaved,
 }: {
   onSaved?: () => void;
 }) {
   const { t } = useTranslation();
-  const saved = loadAiProvider();
-  const [baseUrl, setBaseUrl] = useState(saved?.baseUrl ?? "");
-  const [apiKey, setApiKey] = useState(saved?.apiKey ?? "");
-  const [model, setModel] = useState(saved?.model ?? "");
+  const [initial] = useState(() => loadAiProvider());
+  const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? "");
+  const [apiKey, setApiKey] = useState(initial?.apiKey ?? "");
+  const [model, setModel] = useState(initial?.model ?? "");
   const [models, setModels] = useState<string[]>([]);
   const [manualModel, setManualModel] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<"models" | "test" | null>(null);
   const [validation, setValidation] = useState<AiValidation | null>(null);
-  const [tested, setTested] = useState(false);
-  const [hasSavedConfig, setHasSavedConfig] = useState(Boolean(saved));
+  const [savedConfig, setSavedConfig] = useState<AiProviderConfig | null>(() =>
+    initial ? { ...initial } : null,
+  );
+  const savedRef = useRef<AiProviderConfig | null>(
+    initial ? { ...initial } : null,
+  );
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const config = normalizeConfig({ baseUrl, model, apiKey });
+  const latestRef = useRef(config);
+  latestRef.current = config;
+  const keyRequired = !config.apiKey && !allowsNoAuth(config.baseUrl);
+  const modelOptions = model && !models.includes(model) ? [model, ...models] : models;
+  const dirty = savedConfig
+    ? !sameConfig(savedConfig, config)
+    : Boolean(config.baseUrl || config.apiKey || config.model);
+
+  const enqueue = (task: () => Promise<void>): Promise<void> => {
+    const next = writeQueueRef.current.then(task, task);
+    writeQueueRef.current = next.catch(() => {});
+    return next;
+  };
+
+  const writeConfig = (next: AiProviderConfig): Promise<void> =>
+    enqueue(async () => {
+      await saveAiProvider(next);
+      savedRef.current = next;
+      setSavedConfig(next);
+      onSaved?.();
+    });
+
+  const persist = async (next: AiProviderConfig): Promise<void> => {
+    const normalized = normalizeConfig(next);
+    if (
+      !isSavableConfig(normalized) ||
+      sameConfig(savedRef.current, normalized)
+    ) {
+      return;
+    }
+    await writeConfig(normalized);
+    setStatus(t("ai.saved"));
+  };
+
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
 
   useEffect(() => {
     void hydrateAiProvider().then(() => {
@@ -38,8 +111,26 @@ export function AiProviderCard({
         setBaseUrl(current.baseUrl);
         setModel(current.model);
         setApiKey(current.apiKey);
+        savedRef.current = { ...current };
+        setSavedConfig({ ...current });
       }
     });
+  }, []);
+
+  useEffect(() => {
+    const flush = () => {
+      void persistRef.current(latestRef.current);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flush();
+    };
   }, []);
 
   const describeError = (error: unknown): string => {
@@ -51,9 +142,9 @@ export function AiProviderCard({
     return message;
   };
 
-  const config: AiProviderConfig = { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() };
-  const keyRequired = !config.apiKey && !allowsNoAuth(config.baseUrl);
-  const modelOptions = model && !models.includes(model) ? [model, ...models] : models;
+  const saveCurrent = () => {
+    void persistRef.current(latestRef.current);
+  };
 
   const loadModels = async () => {
     setBusy("models");
@@ -67,8 +158,11 @@ export function AiProviderCard({
         return;
       }
       setManualModel(false);
+      if (!model) {
+        setModel(list[0]);
+        await persist({ ...config, model: list[0] });
+      }
       setStatus(t("ai.modelsLoaded", { count: list.length }));
-      if (!model) setModel(list[0]);
     } catch (error) {
       setManualModel(true);
       setStatus(t("ai.modelListFailed", { detail: describeError(error) }));
@@ -85,9 +179,7 @@ export function AiProviderCard({
       const { core, validation: result } = await testAiProvider(config);
       setValidation(result);
       if (result.pass) {
-        await saveAiProvider(config);
-        setHasSavedConfig(true);
-        onSaved?.();
+        await writeConfig(config);
       }
       setStatus(
         result.pass
@@ -101,26 +193,45 @@ export function AiProviderCard({
       setStatus(describeError(error));
     } finally {
       setBusy(null);
-      setTested(true);
     }
   };
 
-  const save = () => {
-    void saveAiProvider(config).then(() => {
-      setHasSavedConfig(true);
-      setStatus(t("ai.saved"));
-      onSaved?.();
-    });
-  };
-
   const disconnect = async () => {
-    await clearAiProvider();
+    await enqueue(async () => {
+      await clearAiProvider();
+    });
+    savedRef.current = null;
+    latestRef.current = { baseUrl: "", model: "", apiKey: "" };
+    setSavedConfig(null);
+    setBaseUrl("");
     setApiKey("");
+    setModel("");
     setModels([]);
+    setManualModel(false);
     setValidation(null);
-    setHasSavedConfig(false);
     setStatus(t("ai.disconnected"));
     onSaved?.();
+  };
+
+  const editBaseUrl = (value: string) => {
+    setBaseUrl(value);
+    setModels([]);
+    setStatus(null);
+    setValidation(null);
+  };
+
+  const editApiKey = (value: string) => {
+    setApiKey(value);
+    setModels([]);
+    setStatus(null);
+    setValidation(null);
+  };
+
+  const editModel = (value: string, saveNow: boolean) => {
+    setModel(value);
+    setStatus(null);
+    setValidation(null);
+    if (saveNow) void persist({ ...config, model: value });
   };
 
   return (
@@ -137,10 +248,8 @@ export function AiProviderCard({
         <input
           type="url"
           value={baseUrl}
-          onChange={(event) => {
-            setBaseUrl(event.target.value);
-            setModels([]);
-          }}
+          onChange={(event) => editBaseUrl(event.target.value)}
+          onBlur={saveCurrent}
           placeholder="https://api.example.com/v1"
           autoComplete="off"
           spellCheck={false}
@@ -152,10 +261,8 @@ export function AiProviderCard({
         <input
           type="password"
           value={apiKey}
-          onChange={(event) => {
-            setApiKey(event.target.value);
-            setModels([]);
-          }}
+          onChange={(event) => editApiKey(event.target.value)}
+          onBlur={saveCurrent}
           placeholder={t("ai.apiKeyPlaceholder")}
           autoComplete="off"
         />
@@ -167,7 +274,8 @@ export function AiProviderCard({
           {manualModel ? (
             <input
               value={model}
-              onChange={(event) => setModel(event.target.value)}
+              onChange={(event) => editModel(event.target.value, false)}
+              onBlur={saveCurrent}
               placeholder={t("ai.modelNamePlaceholder")}
               autoComplete="off"
               spellCheck={false}
@@ -176,7 +284,7 @@ export function AiProviderCard({
             <span className="ai-select-wrap">
               <select
                 value={model}
-                onChange={(event) => setModel(event.target.value)}
+                onChange={(event) => editModel(event.target.value, true)}
                 disabled={busy === "models"}
               >
                 <option value="" disabled>
@@ -215,18 +323,10 @@ export function AiProviderCard({
         >
           {busy === "test" ? t("ai.testing") : t("ai.test")}
         </button>
-        <button
-          type="button"
-          className="button button-ghost button-small"
-          onClick={save}
-          disabled={!baseUrl || !model || keyRequired}
-        >
-          {t("ai.save")}
-        </button>
-        {(apiKey || hasSavedConfig) && (
+        {(apiKey || savedConfig) && (
           <button
             type="button"
-            className="button button-ghost button-small"
+            className="button button-secondary button-small"
             onClick={() => void disconnect()}
           >
             {t("ai.disconnect")}
@@ -234,11 +334,15 @@ export function AiProviderCard({
         )}
       </div>
 
-      {status && (
+      {status ? (
         <p className="ai-status" role="status">
           {status}
         </p>
-      )}
+      ) : dirty ? (
+        <p className="ai-status" role="status">
+          {t("ai.unsavedChanges")}
+        </p>
+      ) : null}
 
       {validation && (
         <ul className="ai-checks">
